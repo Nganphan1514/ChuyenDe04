@@ -2,23 +2,32 @@
 opencv-python>=4.9.0.80
 mediapipe>=0.10.14
 numpy>=1.26.0,<2.0.0
-scikit-learn>=1.4.0
 scipy>=1.12.0
 
 # Audio & Text-to-Speech
 pygame>=2.5.2
 pyttsx3>=2.90
-gTTS>=2.5.1
 
-# Location & Geocoding
-geopy>=2.4.1
+# Location & HTTP Client
 requests>=2.31.0
 
-# Backend & API (FastAPI modern async stack)
+# Backend & API (FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL)
 fastapi>=0.110.0
 uvicorn[standard]>=0.28.0
 pydantic>=2.6.0
+pydantic-settings>=2.2.1
 python-multipart>=0.0.9
+sqlalchemy>=2.0.29
+alembic>=1.13.1
+psycopg2-binary>=2.9.9
+
+# Security (JWT & bcrypt)
+PyJWT>=2.8.0
+bcrypt>=4.1.2
 
 # Utility & Configuration
 python-dotenv>=1.0.1
+
+# Testing
+pytest>=8.1.1
+httpx>=0.27.0
