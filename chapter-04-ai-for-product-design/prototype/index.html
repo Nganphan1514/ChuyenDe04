@@ -1,1014 +1,474 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SleepAlert - Full Ecosystem UX/UI Prototype (Kế thừa DACN1)</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SleepAlert MVP Interactive Prototype (Chapter 4)</title>
   <style>
-    @keyframes redPulse {
-      0%, 100% { background-color: rgba(239, 68, 68, 0.25); border-color: #ef4444; }
-      50% { background-color: rgba(239, 68, 68, 0.7); border-color: #f87171; box-shadow: 0 0 40px #ef4444; }
+    :root {
+      --surface-deep: #090D16;
+      --surface-card: #101726;
+      --surface-modal: #0F172A;
+      --border-subtle: #1E293B;
+      --status-safe: #10B981;
+      --status-warn: #F59E0B;
+      --status-danger: #EF4444;
+      --accent-cyan: #06B6D4;
+      --text-primary: #F8FAFC;
+      --text-muted: #94A3B8;
     }
-    .animate-danger-strobe {
-      animation: redPulse 0.4s infinite ease-in-out;
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--surface-deep); color: var(--text-primary); min-height: 100vh; }
+    header.top-switcher {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 24px; background: #0B1120; border-bottom: 1px solid var(--border-subtle);
+      position: sticky; top: 0; z-index: 30;
     }
-    @keyframes amberGlow {
-      0%, 100% { border-color: #f59e0b; }
-      50% { border-color: #fbbf24; box-shadow: 0 0 25px rgba(245, 158, 11, 0.5); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+    .brand-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent-cyan); box-shadow: 0 0 12px var(--accent-cyan); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border-subtle);
+      background: var(--surface-card); color: var(--text-muted); cursor: pointer; font-weight: 600; font-size: 13px;
     }
-    .animate-amber-glow {
-      animation: amberGlow 1.2s infinite ease-in-out;
+    .tab-btn.active { background: var(--accent-cyan); color: #04121A; border-color: var(--accent-cyan); }
+    main { max-width: 1280px; margin: 24px auto; padding: 0 20px 48px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .card {
+      background: var(--surface-card); border: 1px solid var(--border-subtle);
+      border-radius: 14px; padding: 18px;
     }
-    @keyframes laserScan {
-      0% { top: 5%; opacity: 0.8; }
-      50% { top: 90%; opacity: 1; }
-      100% { top: 5%; opacity: 0.8; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .b-safe { background: rgba(16,185,129,0.16); color: var(--status-safe); border: 1px solid rgba(16,185,129,0.4); }
+    .b-warn { background: rgba(245,158,11,0.16); color: var(--status-warn); border: 1px solid rgba(245,158,11,0.4); }
+    .b-danger { background: rgba(239,68,68,0.18); color: var(--status-danger); border: 1px solid rgba(239,68,68,0.5); }
+    .b-cyan { background: rgba(6,182,212,0.15); color: var(--accent-cyan); border: 1px solid rgba(6,182,212,0.4); }
+    .btn {
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border-subtle);
+      background: #172033; color: var(--text-primary); cursor: pointer; font-weight: 600; font-size: 13px;
     }
-    .laser-line {
-      animation: laserScan 2.5s ease-in-out infinite;
+    .btn:hover { border-color: var(--accent-cyan); }
+    .btn-primary { background: var(--accent-cyan); color: #04121A; border-color: var(--accent-cyan); }
+    .btn-danger { background: var(--status-danger); color: #fff; border-color: var(--status-danger); }
+    .btn-safe { background: var(--status-safe); color: #041A12; border-color: var(--status-safe); }
+    .btn-warn { background: var(--status-warn); color: #1A1002; border-color: var(--status-warn); }
+    .hud-frame { border: 3px solid var(--status-safe); transition: border-color 0.25s, box-shadow 0.25s; }
+    .hud-frame.warn { border-color: var(--status-warn); box-shadow: 0 0 24px rgba(245,158,11,0.25); }
+    .hud-frame.danger { border-color: var(--status-danger); box-shadow: 0 0 32px rgba(239,68,68,0.45); animation: strobe 0.6s infinite alternate; }
+    @keyframes strobe { from { box-shadow: 0 0 12px rgba(239,68,68,0.3); } to { box-shadow: 0 0 36px rgba(239,68,68,0.85); } }
+    .metric-val { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--text-muted); font-size: 13px; }
+    .bar-bg { height: 10px; border-radius: 6px; background: #1E293B; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; background: var(--status-safe); transition: width 0.25s; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border-subtle); }
+    th { color: var(--text-muted); font-weight: 600; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 50; max-width: 360px;
+      background: #1B0F14; border: 1px solid var(--status-danger); border-radius: 12px; padding: 14px 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.6); display: none;
     }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.8); z-index: 60;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 680px; background: var(--surface-modal);
+      border: 1px solid var(--border-subtle); border-radius: 16px; padding: 20px;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    input, textarea {
+      width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border-subtle);
+      background: #090D16; color: var(--text-primary); font-size: 13px;
+    }
+    .mobile-shell {
+      width: 375px; max-width: 100%; margin: 0 auto; border: 2px solid #334155;
+      border-radius: 28px; overflow: hidden; background: var(--surface-deep);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .mobile-header { padding: 14px 16px; background: #0E1525; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center; }
+    .mobile-body { padding: 14px; min-height: 460px; }
+    .mobile-nav { display: grid; grid-template-columns: repeat(5, 1fr); background: #0E1525; border-top: 1px solid var(--border-subtle); }
+    .mobile-nav button {
+      padding: 12px 4px; min-height: 52px; border: none; background: transparent;
+      color: var(--text-muted); font-size: 11px; cursor: pointer; font-weight: 600;
+    }
+    .mobile-nav button.active { color: var(--accent-cyan); }
   </style>
 </head>
-<body class="bg-[#090D16] text-slate-100 font-sans min-h-screen antialiased flex flex-col selection:bg-cyan-500 selection:text-black">
-
-  <!-- TOP APP BAR -->
-  <header class="bg-[#101726] border-b border-slate-800/80 px-6 py-3.5 flex items-center justify-between sticky top-0 z-50 shadow-xl backdrop-blur-md">
-    <div class="flex items-center space-x-3">
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-emerald-500/20">
-        🛡️
-      </div>
-      <div>
-        <h1 class="font-extrabold text-base tracking-wide text-white flex items-center gap-2">
-          SLEEPALERT <span class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-700/50 px-2 py-0.5 rounded-full font-mono uppercase tracking-wider">Hệ Sinh Thái DACN1 AI</span>
-        </h1>
-        <p class="text-[11px] text-slate-400">Giám Sát Tài Xế &bull; Xác Thực Khuôn Mặt &bull; Điều Hành Đội Xe Thông Minh</p>
-      </div>
+<body>
+  <header class="top-switcher">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>SleepAlert MVP Prototype</span>
+      <span class="badge b-cyan">Edge-First • 2-Role RBAC • QR CCCD • Web Responsive</span>
     </div>
-
-    <!-- MAIN ECOSYSTEM WORKSPACE TABS -->
-    <div class="flex bg-slate-900/90 p-1 rounded-2xl border border-slate-800 shadow-inner">
-      <button id="navBtnCabin" onclick="setWorkspace('cabin')" class="px-4 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 bg-emerald-600 text-white shadow-md flex items-center gap-1.5">
-        <span>🚘</span> 1. In-Cabin AI Cockpit
-      </button>
-      <button id="navBtnAdmin" onclick="setWorkspace('admin')" class="px-4 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 text-slate-400 hover:text-white flex items-center gap-1.5">
-        <span>🏢</span> 2. Admin Fleet Portal
-      </button>
-      <button id="navBtnDriver" onclick="setWorkspace('driver')" class="px-4 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 text-slate-400 hover:text-white flex items-center gap-1.5">
-        <span>📱</span> 3. Driver Mobile App
-      </button>
-    </div>
-
-    <!-- SOUND & EDGE TELEMETRY -->
-    <div class="flex items-center space-x-3">
-      <button id="btnAudioToggle" onclick="toggleAudio()" class="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-slate-300 hover:bg-slate-700 flex items-center gap-1.5 shadow-sm">
-        <span id="audioIcon">🔊</span> <span id="audioStatus">Còi: Bật</span>
-      </button>
-      <span class="inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-950/60 px-3 py-1.5 rounded-xl border border-emerald-800/40 font-mono">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Edge AI: 30 FPS
-      </span>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchView('hud', this)">1. In-Cabin Edge HUD</button>
+      <button class="tab-btn" onclick="switchView('admin', this)">2. Admin Fleet Portal (Desktop)</button>
+      <button class="tab-btn" onclick="switchView('driver', this)">3. Driver Portal (Mobile Web 375px)</button>
     </div>
   </header>
 
-  <!-- MAIN CONTAINER -->
-  <main class="flex-1 p-6 max-w-7xl mx-auto w-full">
-
-    <!-- ================================================================= -->
-    <!-- WORKSPACE 1: IN-CABIN AI EDGE COCKPIT (GIAO DIỆN BUỒNG LÁI TRÊN XE) -->
-    <!-- ================================================================= -->
-    <div id="wsCabin" class="space-y-6">
-      
-      <!-- SIMULATION CONTROL STRIP -->
-      <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-xl">
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center gap-2">
-            <span class="text-cyan-400 text-base">🎛️</span>
-            <h2 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-mono">Bộ Mô Phỏng Sự Kiện Lái Xe Thực Tế (DACN1 Edge Simulator)</h2>
+  <main>
+    <!-- VIEW 1: EDGE HUD -->
+    <section id="view-hud" class="view active">
+      <div id="hudFrame" class="card hud-frame">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+          <div>
+            <div style="font-weight:700; font-size:16px;">Xe 43A-9999 • Thiết bị CAM-01 (Edge Python — Không kết nối thẳng DB)</div>
+            <div class="muted">Hiệu chuẩn 3s: EAR_base = 0.30 → EAR_thresh = 0.225 • Tốc độ: 29.4 FPS</div>
           </div>
-          <span class="text-[11px] text-slate-400">Chọn trạng thái để kích hoạt phản hồi thuật toán & còi báo động:</span>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
-          <button onclick="simCabin('normal')" class="px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-emerald-500/40 text-[11px] text-emerald-300 font-semibold flex flex-col items-center gap-1 transition">
-            <span>🟢</span> Tỉnh táo
-          </button>
-          <button onclick="simCabin('yawn')" class="px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 text-[11px] text-amber-300 font-semibold flex flex-col items-center gap-1 transition">
-            <span>🥱</span> Ngáp (MAR &gt; 0.6)
-          </button>
-          <button onclick="simCabin('fatigue')" class="px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-orange-500/40 text-[11px] text-orange-300 font-semibold flex flex-col items-center gap-1 transition">
-            <span>⚠️</span> Mệt mỏi (L1 Warn)
-          </button>
-          <button onclick="simCabin('microsleep')" class="px-2.5 py-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-500 text-[11px] text-red-300 font-bold flex flex-col items-center gap-1 transition">
-            <span>🚨</span> Ngủ gật (L2 Siren)
-          </button>
-          <button onclick="simCabin('headdown')" class="px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-purple-500/40 text-[11px] text-purple-300 font-semibold flex flex-col items-center gap-1 transition">
-            <span>🙇‍♂️</span> Gục đầu (Pitch &lt; -20°)
-          </button>
-          <button onclick="simCabin('unknown_driver')" class="px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-rose-500/50 text-[11px] text-rose-300 font-semibold flex flex-col items-center gap-1 transition">
-            <span>👤❓</span> Người lạ lái xe
-          </button>
-          <button onclick="simCabin('facelost')" class="px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] text-slate-300 font-semibold flex flex-col items-center gap-1 transition">
-            <span>📷❌</span> Mất dấu mặt
-          </button>
-        </div>
-      </div>
-
-      <!-- IN-CABIN HUD CONSOLE -->
-      <div id="hudBox" class="bg-[#0B101D] border-2 border-emerald-500/40 rounded-3xl p-6 shadow-2xl relative overflow-hidden transition-all duration-300">
-        
-        <!-- HEADER HUD: DRIVER AUTH & SESSION -->
-        <div class="flex flex-wrap items-center justify-between border-b border-slate-800/90 pb-4 mb-6 gap-3">
-          <div class="flex items-center space-x-3">
-            <div class="bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-700 text-xs font-mono text-slate-300 flex items-center gap-1.5">
-              <span>🚛 XE:</span> <span class="text-emerald-400 font-bold">43A-12345 (Hyundai Universe)</span>
-            </div>
-            <div id="hudAuthTag" class="bg-emerald-950/70 border border-emerald-700/60 text-emerald-300 px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5">
-              <span>✅ XÁC THỰC:</span> <span id="hudDriverName" class="font-bold">Nguyễn Văn An (GPLX001)</span>
-            </div>
-            <div class="bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-700 text-xs font-mono text-slate-300">
-              CA LÁI: <span class="text-amber-400 font-bold">03:12:45</span>
-            </div>
-          </div>
-
-          <div id="hudStateBadge" class="px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-emerald-950 text-emerald-400 border border-emerald-700 flex items-center gap-2 shadow-sm">
-            <span id="hudStateDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span id="hudStateText">TRẠNG THÁI: TỈNH TÁO</span>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span id="hudStateBadge" class="badge b-safe">🟢 AWAKE (Tỉnh táo)</span>
+            <span id="outboxBadge" class="badge b-cyan">SQLite Outbox: 0 pending</span>
           </div>
         </div>
 
-        <!-- MAIN GRID: FACE MESH + TELEMETRY -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          
-          <!-- LEFT: 3D FACE MESH SCANNER CANVAS (5 Cols) -->
-          <div class="lg:col-span-5 flex flex-col items-center">
-            <div class="relative w-full max-w-[340px] aspect-[4/3] bg-black/80 rounded-2xl border border-slate-700 overflow-hidden flex items-center justify-center p-2 shadow-inner">
-              <canvas id="cabinCanvas" width="320" height="240" class="w-full h-full rounded-xl"></canvas>
-              
-              <!-- Calibration overlay -->
-              <div id="calibBox" class="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-5 hidden">
-                <div class="w-12 h-12 rounded-full border-4 border-cyan-400 border-t-transparent animate-spin mb-3"></div>
-                <div class="text-xs font-bold text-cyan-300 uppercase tracking-widest font-mono">ĐANG HIỆU CHUẨN MẮT (3.0s)</div>
-                <p class="text-[11px] text-slate-300 text-center mt-1">Đo đạc kích thước mở mắt tự nhiên của tài xế...</p>
-              </div>
-
-              <!-- Night mode IR tag -->
-              <div class="absolute top-3 left-3 bg-black/70 border border-slate-700 text-[10px] text-slate-300 px-2 py-0.5 rounded-md font-mono flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> IR CAMERA CABIN
-              </div>
+        <div class="grid-2">
+          <div class="card" style="background:#0B1120; text-align:center; padding:28px 16px;">
+            <div class="muted" style="margin-bottom:10px;">KHUNG HÌNH CAMERA BUỒNG LÁI (MediaPipe 468 Landmarks)</div>
+            <div style="width:180px; height:180px; margin:0 auto 14px; border:2px dashed var(--accent-cyan); border-radius:50%; display:flex; align-items:center; justify-content:center; flex-direction:column;">
+              <div id="hudFaceIcon" style="font-size:44px;">👀</div>
+              <div id="hudFaceLabel" class="muted" style="margin-top:6px;">FACE LOCKED</div>
             </div>
-            <div class="mt-2 text-xs text-slate-400 flex items-center gap-2">
-              <span class="text-cyan-400 font-mono">●</span> MediaPipe Mesh &bull; Chớp mắt: <span id="blinkVal" class="text-white font-bold font-mono">18 lần</span>
+            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:12px;">
+              <button class="btn btn-safe" onclick="setHudState('AWAKE')">AWAKE</button>
+              <button class="btn btn-warn" onclick="setHudState('FATIGUED')">FATIGUED (PERCLOS 18%)</button>
+              <button class="btn btn-warn" onclick="setHudState('DISTRACTED')">DISTRACTED (Pitch -24°)</button>
+              <button class="btn btn-danger" onclick="setHudState('DROWSY')">DROWSY (Nhắm 1.6s + Còi)</button>
+              <button class="btn" onclick="toggleOffline()">Giả lập Mất mạng / Sync Outbox</button>
             </div>
           </div>
 
-          <!-- RIGHT: SAFETY TELEMETRY GAUGES (7 Cols) -->
-          <div class="lg:col-span-7 space-y-4">
-            
-            <!-- EAR -->
-            <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-              <div class="flex justify-between items-baseline mb-2">
-                <span class="text-xs font-bold text-slate-400">TỈ LỆ MỞ MẮT (EAR - EYE ASPECT RATIO)</span>
-                <span class="text-xs font-mono text-slate-400">Ngưỡng nhắm mắt: <span class="text-amber-400 font-semibold" id="earThresh">0.22</span></span>
-              </div>
-              <div class="flex items-center gap-4">
-                <div class="text-4xl font-black font-mono text-white" id="earText">0.32</div>
-                <div class="flex-1">
-                  <div class="w-full bg-slate-800 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-700">
-                    <div id="earProgress" class="bg-emerald-500 h-full rounded-full transition-all duration-150" style="width: 80%;"></div>
-                  </div>
-                  <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
-                    <span>0.00 (Nhắm)</span>
-                    <span class="text-amber-500">| Ngưỡng 0.22</span>
-                    <span>0.40 (Mở)</span>
-                  </div>
-                </div>
-              </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card">
+              <div class="muted">EAR (Eye Aspect Ratio) — Ngưỡng cá nhân: 0.225</div>
+              <div id="earVal" class="metric-val" style="color:var(--status-safe);">0.31</div>
+              <div class="bar-bg"><div id="earBar" class="bar-fill" style="width:78%;"></div></div>
             </div>
-
-            <!-- PERCLOS -->
-            <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-              <div class="flex justify-between items-baseline mb-2">
-                <span class="text-xs font-bold text-slate-400">MỆT MỎI TÍCH LŨY (PERCLOS 300 FRAMES)</span>
-                <span class="text-xs font-mono text-slate-400">Nguy cấp: <span class="text-red-400 font-semibold">&ge; 25%</span></span>
+            <div class="card">
+              <div class="muted">PERCLOS (Cửa sổ 300 frames) & MAR (Ngáp)</div>
+              <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                <div id="perclosVal" class="metric-val" style="color:var(--status-safe);">7.2%</div>
+                <div id="marVal" class="muted">MAR: 0.24 • Pitch: -2.1° • Yaw: +1.2°</div>
               </div>
-              <div class="flex items-center gap-4">
-                <div class="text-4xl font-black font-mono text-white" id="perclosText">4.2<span class="text-lg font-normal text-slate-400">%</span></div>
-                <div class="flex-1">
-                  <div class="w-full bg-slate-800 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-700">
-                    <div id="perclosProgress" class="bg-emerald-500 h-full rounded-full transition-all duration-150" style="width: 8%;"></div>
-                  </div>
-                  <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
-                    <span>0% (Tốt)</span>
-                    <span class="text-amber-500">15% (Cảnh báo L1)</span>
-                    <span class="text-red-500">25% (Nguy cấp L2)</span>
-                  </div>
-                </div>
-              </div>
+              <div class="bar-bg"><div id="perclosBar" class="bar-fill" style="width:20%;"></div></div>
             </div>
-
-            <!-- PITCH, MAR & RISK SCORE -->
-            <div class="grid grid-cols-3 gap-3">
-              <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
-                <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Góc Cúi Đầu</span>
-                <div class="text-xl font-bold font-mono text-white" id="pitchText">-2.5°</div>
-                <span class="text-[9px] text-slate-500 font-mono">Gục: &lt; -20°</span>
-              </div>
-              <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
-                <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Độ Mở Miệng</span>
-                <div class="text-xl font-bold font-mono text-white" id="marText">0.24</div>
-                <span class="text-[9px] text-slate-500 font-mono">Ngáp: &gt; 0.60</span>
-              </div>
-              <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
-                <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Điểm Rủi Ro AI</span>
-                <div class="text-xl font-bold font-mono text-emerald-400" id="riskText">5.0%</div>
-                <span class="text-[9px] text-slate-500 font-mono">Scikit-learn</span>
-              </div>
+            <div class="card" style="background:#0C1924; border-color:rgba(6,182,212,0.4);">
+              <div style="font-weight:700; color:var(--accent-cyan); font-size:13px;">📍 Gợi ý Trạm dừng nghỉ (Async Cache)</div>
+              <div id="restStopMsg" class="muted" style="margin-top:4px;">Trạm dừng chân Hải Vân — cách 4.2 km phía trước (QL1A).</div>
             </div>
-
-          </div>
-        </div>
-
-        <!-- REST STOP BANNER -->
-        <div id="cabinRestBanner" class="mt-6 p-4 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-between text-xs transition-all">
-          <div class="flex items-center gap-3">
-            <span class="text-2xl">⛽</span>
-            <div>
-              <span class="font-bold text-amber-300">Gợi ý trạm dừng chân an toàn (GPS):</span>
-              <span class="text-slate-300 ml-1.5" id="restText">Trạm Dừng Nghỉ Hải Vân cách 3.8 km phía trước (QL1A)</span>
-            </div>
-          </div>
-          <span class="text-[10px] font-mono text-emerald-400 bg-emerald-950 px-2.5 py-1 rounded-md border border-emerald-800/60">Tọa độ: 16.1425, 108.1250</span>
-        </div>
-
-        <!-- EMERGENCY OVERLAY -->
-        <div id="cabinAlarmOverlay" class="absolute inset-0 bg-red-950/90 border-4 border-red-600 flex flex-col items-center justify-center p-8 text-center hidden animate-danger-strobe z-40">
-          <div class="text-6xl mb-2">🚨</div>
-          <h3 class="text-3xl font-black text-white tracking-widest uppercase mb-1">CẢNH BÁO NGUY HIỂM! BUỒN NGỦ / NGỦ GẬT!</h3>
-          <p class="text-lg font-bold text-red-200 mb-4">TÀI XẾ MỞ MẮT NGAY LẬP TỨC ĐỂ ĐẢM BẢO AN TOÀN!</p>
-          <div class="bg-black/60 border border-red-500/50 px-6 py-2 rounded-full font-mono text-xs text-red-300 flex items-center gap-3">
-            <span>🔊 CÒI HÚ ĐANG KÍCH HOẠT</span> &bull; <span>📸 ĐÃ TỰ ĐỘNG CHỤP ẢNH SNAPSHOT</span> &bull; <span>📡 ĐỒNG BỘ VỀ TỔNG ĐÀI</span>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- ================================================================= -->
-    <!-- WORKSPACE 2: ADMIN COMMAND CENTER (QUẢN LÝ ĐỘI XE - KẾ THỪA DACN1)-->
-    <!-- ================================================================= -->
-    <div id="wsAdmin" class="space-y-6 hidden">
-      
-      <!-- SUB-NAVIGATION BAR CHUẨN DACN1 -->
-      <div class="flex items-center justify-between bg-[#131B2E] border border-slate-800 p-2.5 rounded-2xl shadow-md">
-        <div class="flex gap-2">
-          <button id="admTabDashboard" onclick="setAdminSubTab('dashboard')" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm flex items-center gap-1.5">
-            📊 Tổng Quan
-          </button>
-          <button id="admTabDrivers" onclick="setAdminSubTab('drivers')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1.5">
-            👨‍✈️ Quản Lý Tài Xế
-          </button>
-          <button id="admTabVehicles" onclick="setAdminSubTab('vehicles')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1.5">
-            🚛 Quản Lý Xe
-          </button>
-          <button id="admTabScheduler" onclick="setAdminSubTab('scheduler')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1.5">
-            📅 Lịch Chạy
-          </button>
-          <button id="admTabAnalytics" onclick="setAdminSubTab('analytics')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1.5">
-            📈 Thống Kê AI
-          </button>
-          <button id="admTabReports" onclick="setAdminSubTab('reports')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1.5">
-            🛠️ Báo Cáo Vi Phạm
-          </button>
-        </div>
-        <span class="text-xs text-slate-400 font-mono pr-2">Admin: <span class="text-white font-bold">quản lý an toàn</span></span>
-      </div>
-
-      <!-- SUB-VIEW 1: ADMIN DASHBOARD OVERVIEW -->
-      <div id="subViewDashboard" class="space-y-5">
-        <!-- 5 STATS CARDS CHUẨN DACN1 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-          <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-sm">
-            <p class="text-slate-400 text-xs font-semibold">👨‍✈️ Tổng Tài Xế</p>
-            <h3 class="text-3xl font-black text-white mt-1">12</h3>
-            <p class="text-[11px] text-emerald-400 mt-1">10 tài xế đang làm</p>
-          </div>
-          <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-sm">
-            <p class="text-slate-400 text-xs font-semibold">🚛 Tổng Đầu Xe</p>
-            <h3 class="text-3xl font-black text-white mt-1">08</h3>
-            <p class="text-[11px] text-slate-400 mt-1">Xe khách & Container</p>
-          </div>
-          <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-sm">
-            <p class="text-slate-400 text-xs font-semibold">🟢 Xe Đang Chạy</p>
-            <h3 class="text-3xl font-black text-emerald-400 mt-1">06</h3>
-            <p class="text-[11px] text-emerald-400 mt-1">Phiên lái hợp lệ</p>
-          </div>
-          <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-sm">
-            <p class="text-slate-400 text-xs font-semibold">🚨 Cảnh Báo Hôm Nay</p>
-            <h3 class="text-3xl font-black text-amber-400 mt-1" id="admWarnCount">14</h3>
-            <p class="text-[11px] text-amber-400 mt-1">12 mệt mỏi &bull; 02 ngủ gật</p>
-          </div>
-          <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-sm">
-            <p class="text-slate-400 text-xs font-semibold">📋 Sự Cố Cần Xử Lý</p>
-            <h3 class="text-3xl font-black text-yellow-400 mt-1">01</h3>
-            <p class="text-[11px] text-yellow-400 mt-1">1 xe lệch lộ trình</p>
-          </div>
-        </div>
-
-        <!-- LIVE VEHICLE MONITORING TABLE (CHUẨN DACN1) -->
-        <div class="bg-[#131B2E] border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
-          <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-            <div>
-              <h3 class="font-bold text-sm text-white">Xe Đang Hoạt Động (Live Monitoring)</h3>
-              <p class="text-[11px] text-slate-400">Theo dõi phiên lái xe, xác thực tài xế và trạng thái AI thời gian thực</p>
-            </div>
-            <span class="text-xs font-mono bg-slate-900 border border-slate-700 px-3 py-1 rounded-full text-slate-400">Tự động làm mới: 5s</span>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-300">
-              <thead class="bg-slate-900/90 text-slate-400 uppercase font-mono border-b border-slate-800">
-                <tr>
-                  <th class="p-3">Biển số</th>
-                  <th class="p-3">Tài xế</th>
-                  <th class="p-3">Trạng thái AI</th>
-                  <th class="p-3">EAR / PERCLOS</th>
-                  <th class="p-3">Điểm Rủi Ro</th>
-                  <th class="p-3">Thời gian</th>
-                  <th class="p-3 text-right">Chi tiết</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-800">
-                <!-- Vehicle 1 (Synced with Cabin) -->
-                <tr class="bg-slate-900/40">
-                  <td class="p-3 font-bold text-white font-mono flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span> 43A-12345
-                  </td>
-                  <td class="p-3 font-semibold text-slate-200">Nguyễn Văn An</td>
-                  <td class="p-3" id="admRow1State"><span class="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold">TỈNH TÁO</span></td>
-                  <td class="p-3 font-mono" id="admRow1Metrics">0.32 / 4.2%</td>
-                  <td class="p-3 font-mono text-emerald-400" id="admRow1Risk">5.0%</td>
-                  <td class="p-3 font-mono text-slate-400">Vừa xong</td>
-                  <td class="p-3 text-right">
-                    <button onclick="openModal('43A-12345', 'Nguyễn Văn An', 'Tỉnh táo', 0.32, 4.2)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]">Xem</button>
-                  </td>
-                </tr>
-                <!-- Vehicle 2 -->
-                <tr>
-                  <td class="p-3 font-bold text-white font-mono flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-amber-400"></span> 43B-56789
-                  </td>
-                  <td class="p-3 font-semibold text-slate-200">Trần Văn Bình</td>
-                  <td class="p-3"><span class="px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-400 border border-amber-800 text-[10px] font-bold">MỆT MỎI (NGÁP)</span></td>
-                  <td class="p-3 font-mono text-amber-300">0.26 / 18.5%</td>
-                  <td class="p-3 font-mono text-amber-400">45.0%</td>
-                  <td class="p-3 font-mono text-slate-400">1 phút trước</td>
-                  <td class="p-3 text-right">
-                    <button onclick="openModal('43B-56789', 'Trần Văn Bình', 'Mệt mỏi (Ngáp)', 0.26, 18.5)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]">Xem</button>
-                  </td>
-                </tr>
-                <!-- Vehicle 3 (Critical Alert) -->
-                <tr class="bg-red-950/20">
-                  <td class="p-3 font-bold text-white font-mono flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span> 92A-88888
-                  </td>
-                  <td class="p-3 font-semibold text-red-200">Lê Quốc Huy</td>
-                  <td class="p-3"><span class="px-2.5 py-0.5 rounded-full bg-red-950 text-red-400 border border-red-800 text-[10px] font-bold animate-pulse">BUỒN NGỦ (1.8s)</span></td>
-                  <td class="p-3 font-mono text-red-400 font-bold">0.08 / 28.5%</td>
-                  <td class="p-3 font-mono text-red-400 font-bold">92.0%</td>
-                  <td class="p-3 font-mono text-slate-400">3 phút trước</td>
-                  <td class="p-3 text-right">
-                    <button onclick="openModal('92A-88888', 'Lê Quốc Huy', 'Ngủ gật microsleep 1.8s', 0.08, 28.5)" class="px-2.5 py-1 rounded-lg bg-red-900/80 hover:bg-red-800 text-white font-bold text-[11px]">Snapshot 📸</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
           </div>
         </div>
       </div>
+    </section>
 
-      <!-- SUB-VIEW 2: DRIVERS & VEHICLES (QUẢN LÝ TÀI XẾ & XE) -->
-      <div id="subViewDrivers" class="space-y-4 hidden">
-        <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-sm text-white flex items-center gap-2">👨‍✈️ Danh Sách Tài Xế & Trạng Thái Khuôn Mặt (DACN1 Driver Records)</h3>
-            <button onclick="alert('Thêm tài xế mới: Điền họ tên, số điện thoại, GPLX và tạo tài khoản')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white">+ Thêm Tài Xế</button>
+    <!-- VIEW 2: ADMIN PORTAL -->
+    <section id="view-admin" class="view">
+      <div class="grid-4">
+        <div class="card"><div class="muted">Cảnh báo chưa xử lý (NEW)</div><div id="kpiNew" class="metric-val" style="color:var(--status-danger);">1</div></div>
+        <div class="card"><div class="muted">Camera Healthy / Tổng</div><div class="metric-val" style="color:var(--status-safe);">2 / 3</div></div>
+        <div class="card"><div class="muted">Tài xế đang hoạt động</div><div id="kpiDrivers" class="metric-val">2</div></div>
+        <div class="card"><div class="muted">Kết nối Realtime</div><div class="metric-val" style="font-size:20px; color:var(--accent-cyan); margin-top:8px;">● SSE Connected</div></div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>🚨 Vòng đời Cảnh báo (Live SSE)</h3>
+            <button class="btn btn-danger" onclick="simulateSseAlert()">+ Giả lập SSE DROWSY</button>
           </div>
-          <table class="w-full text-left text-xs text-slate-300">
-            <thead class="bg-slate-900 text-slate-400 uppercase font-mono border-b border-slate-800">
+          <table>
+            <thead><tr><th>Xe</th><th>Tài xế</th><th>Loại</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
+            <tbody id="alertsTbody">
               <tr>
-                <th class="p-3">ID</th>
-                <th class="p-3">Họ Tên</th>
-                <th class="p-3">Số Điện Thoại</th>
-                <th class="p-3">Số GPLX</th>
-                <th class="p-3">Khuôn Mặt AI</th>
-                <th class="p-3">Trạng Thái</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800">
-              <tr>
-                <td class="p-3 font-mono">#01</td>
-                <td class="p-3 font-semibold text-white">Nguyễn Văn An</td>
-                <td class="p-3 font-mono">0905111111</td>
-                <td class="p-3 font-mono text-cyan-300">GPLX001</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px]">Đã đăng ký (Model ID: 1)</span></td>
-                <td class="p-3"><span class="text-emerald-400 font-bold">Đang làm</span></td>
+                <td>43A-9999</td><td>Nguyễn Văn An</td><td><span class="badge b-danger">DROWSY</span></td>
+                <td><span class="badge b-danger">NEW</span></td>
+                <td><button class="btn btn-warn" onclick="advanceAlert(this)">Xác nhận</button></td>
               </tr>
               <tr>
-                <td class="p-3 font-mono">#02</td>
-                <td class="p-3 font-semibold text-white">Trần Văn Bình</td>
-                <td class="p-3 font-mono">0905222222</td>
-                <td class="p-3 font-mono text-cyan-300">GPLX002</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px]">Đã đăng ký (Model ID: 2)</span></td>
-                <td class="p-3"><span class="text-emerald-400 font-bold">Đang làm</span></td>
+                <td>43B-5678</td><td>Trần Văn Hùng</td><td><span class="badge b-warn">FATIGUED</span></td>
+                <td><span class="badge b-warn">ACKNOWLEDGED</span></td>
+                <td><button class="btn btn-safe" onclick="advanceAlert(this)">Đã xử lý</button></td>
               </tr>
-              <tr>
-                <td class="p-3 font-mono">#03</td>
-                <td class="p-3 font-semibold text-white">Lê Quốc Huy</td>
-                <td class="p-3 font-mono">0905333333</td>
-                <td class="p-3 font-mono text-cyan-300">GPLX003</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800 text-[10px]">Cần cập nhật mẫu</span></td>
-                <td class="p-3"><span class="text-slate-400">Nghỉ ca</span></td>
-              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>📷 Sức khỏe Thiết bị Camera (3 Mức)</h3>
+          <table>
+            <thead><tr><th>Mã</th><th>Xe</th><th>FPS</th><th>Outbox</th><th>Sức khỏe</th></tr></thead>
+            <tbody>
+              <tr><td>CAM-01</td><td>43A-9999</td><td>29.4</td><td>0</td><td><span class="badge b-safe">ONLINE_HEALTHY</span></td></tr>
+              <tr><td>CAM-02</td><td>43B-5678</td><td>14.2</td><td>12</td><td><span class="badge b-warn">ONLINE_DEGRADED</span></td></tr>
+              <tr><td>CAM-03</td><td>92A-8888</td><td>0.0</td><td>—</td><td><span class="badge b-danger">OFFLINE (>60s)</span></td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- SUB-VIEW 3: SCHEDULER (LỊCH CHẠY PHÂN CÔNG XE) -->
-      <div id="subViewScheduler" class="space-y-4 hidden">
-        <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-sm text-white flex items-center gap-2">📅 Lịch Phân Công Ca Chạy (Driver & Vehicle Assignments)</h3>
-            <button onclick="alert('Tạo phân công xe mới: Chọn tài xế, chọn biển số xe, ngày chạy')" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white">+ Phân Công Mới</button>
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3>👤 Quản lý Tài xế (CCCD được che bảo mật)</h3>
+            <div class="muted">Tích hợp Quét QR CCCD Việt Nam + Fallback dán chuỗi / nhập tay</div>
           </div>
-          <table class="w-full text-left text-xs text-slate-300">
-            <thead class="bg-slate-900 text-slate-400 uppercase font-mono border-b border-slate-800">
-              <tr>
-                <th class="p-3">Biển Số Xe</th>
-                <th class="p-3">Tài Xế Phân Công</th>
-                <th class="p-3">Tuyến Đường</th>
-                <th class="p-3">Thời Gian Bắt Đầu</th>
-                <th class="p-3">Trạng Thái Ca</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800">
-              <tr>
-                <td class="p-3 font-bold font-mono text-emerald-400">43A-12345</td>
-                <td class="p-3 font-semibold text-white">Nguyễn Văn An</td>
-                <td class="p-3 text-slate-300">Đà Nẵng &rarr; Hà Nội</td>
-                <td class="p-3 font-mono text-slate-400">Hôm nay 21:00</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold">ĐANG CHẠY</span></td>
-              </tr>
-              <tr>
-                <td class="p-3 font-bold font-mono text-white">43B-56789</td>
-                <td class="p-3 font-semibold text-white">Trần Văn Bình</td>
-                <td class="p-3 text-slate-300">Quảng Nam &rarr; Đà Nẵng</td>
-                <td class="p-3 font-mono text-slate-400">Hôm nay 22:30</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold">ĐANG CHẠY</span></td>
-              </tr>
-              <tr>
-                <td class="p-3 font-bold font-mono text-white">92A-88888</td>
-                <td class="p-3 font-semibold text-white">Lê Quốc Huy</td>
-                <td class="p-3 text-slate-300">Huế &rarr; Quảng Trị</td>
-                <td class="p-3 font-mono text-slate-400">Hôm nay 23:00</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-red-950 text-red-400 border border-red-800 text-[10px] font-bold animate-pulse">CÓ VI PHẠM</span></td>
-              </tr>
-            </tbody>
-          </table>
+          <button class="btn btn-primary" onclick="openQrModal()">+ Thêm Tài xế (Quét QR CCCD)</button>
+        </div>
+        <table>
+          <thead><tr><th>Họ tên</th><th>Username</th><th>Số CCCD (Masked)</th><th>SĐT</th><th>Vai trò</th></tr></thead>
+          <tbody id="driversTbody">
+            <tr><td>Nguyễn Văn An</td><td>nguyenvanan</td><td>079******345</td><td>0901234567</td><td><span class="badge b-cyan">DRIVER</span></td></tr>
+            <tr><td>Trần Văn Hùng</td><td>tranvanhung</td><td>048******890</td><td>0912345678</td><td><span class="badge b-cyan">DRIVER</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 3: DRIVER PORTAL MOBILE-FIRST WEB -->
+    <section id="view-driver" class="view">
+      <div class="mobile-shell">
+        <div class="mobile-header">
+          <div>
+            <div style="font-weight:700; font-size:15px;">SleepAlert Driver</div>
+            <div class="muted" style="font-size:11px;">Web Responsive (Trình duyệt điện thoại)</div>
+          </div>
+          <span class="badge b-safe">DRIVER</span>
+        </div>
+
+        <div id="mobileBody" class="mobile-body">
+          <div class="card" style="margin-bottom:12px;">
+            <div class="muted">Xin chào tài xế</div>
+            <div style="font-weight:700; font-size:18px; margin:2px 0;">Nguyễn Văn An</div>
+            <div class="muted">Xe được giao: <strong style="color:#fff;">43A-9999</strong> (Xe tải 15T)</div>
+          </div>
+          <div class="card" style="margin-bottom:12px; border-color:rgba(6,182,212,0.4);">
+            <div style="font-weight:700; color:var(--accent-cyan); font-size:13px;">📅 Ca chạy sắp tới</div>
+            <div style="margin-top:4px; font-size:13px;">Hôm nay • 20:00 – 04:00 (Đà Nẵng → Quảng Trị)</div>
+          </div>
+          <div class="card">
+            <div style="font-weight:700; font-size:13px; margin-bottom:8px;">🚨 Cảnh báo gần đây của bạn (IDOR-safe)</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border-subtle); font-size:12px;">
+              <span>02:15 • DROWSY</span><span class="badge b-safe">RESOLVED</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; font-size:12px;">
+              <span>01:05 • FATIGUED</span><span class="badge b-safe">RESOLVED</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mobile-nav">
+          <button class="active" onclick="setMobileTab('home', this)">🏠<br/>Trang chủ</button>
+          <button onclick="setMobileTab('schedule', this)">📅<br/>Lịch chạy</button>
+          <button onclick="setMobileTab('alerts', this)">🚨<br/>Cảnh báo</button>
+          <button onclick="setMobileTab('incident', this)">⚠️<br/>Sự cố</button>
+          <button onclick="setMobileTab('profile', this)">👤<br/>Hồ sơ</button>
         </div>
       </div>
-
-      <!-- SUB-VIEW 4: ANALYTICS (THỐNG KÊ & BIỂU ĐỒ AI) -->
-      <div id="subViewAnalytics" class="space-y-4 hidden">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-lg">
-            <h4 class="font-bold text-xs text-white uppercase tracking-wider mb-3">Tần Suất Vi Phạm Theo Khung Giờ (Night Fatigue Distribution)</h4>
-            <!-- Mock Bar Chart -->
-            <div class="space-y-2 text-xs">
-              <div>
-                <div class="flex justify-between text-[11px] text-slate-400 mb-1">
-                  <span>22:00 - 00:00 (Đầu ca)</span>
-                  <span>2 vụ</span>
-                </div>
-                <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden">
-                  <div class="bg-blue-500 h-full rounded-full" style="width: 15%;"></div>
-                </div>
-              </div>
-              <div>
-                <div class="flex justify-between text-[11px] text-amber-300 font-bold mb-1">
-                  <span>01:00 - 03:00 (KHUNG GIỜ NGUY HIỂM)</span>
-                  <span>8 vụ (Đỉnh điểm)</span>
-                </div>
-                <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden">
-                  <div class="bg-amber-500 h-full rounded-full" style="width: 65%;"></div>
-                </div>
-              </div>
-              <div>
-                <div class="flex justify-between text-[11px] text-red-400 font-bold mb-1">
-                  <span>03:00 - 05:00 (KIỆT SỨC / MICROSLEEP)</span>
-                  <span>4 vụ ngủ gật sâu</span>
-                </div>
-                <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden">
-                  <div class="bg-red-500 h-full rounded-full" style="width: 35%;"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-lg">
-            <h4 class="font-bold text-xs text-white uppercase tracking-wider mb-3">Phân Loại Dấu Hiệu Sinh Học (Biometric Breakdown)</h4>
-            <div class="grid grid-cols-2 gap-3 text-center">
-              <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
-                <span class="text-2xl block mb-1">🥱</span>
-                <span class="text-xs text-slate-400">Hành Vi Ngáp (MAR)</span>
-                <div class="text-lg font-bold text-amber-400 mt-1">18 lần</div>
-              </div>
-              <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
-                <span class="text-2xl block mb-1">😴</span>
-                <span class="text-xs text-slate-400">Nhắm Mắt Lâu (EAR)</span>
-                <div class="text-lg font-bold text-red-400 mt-1">5 lần</div>
-              </div>
-              <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
-                <span class="text-2xl block mb-1">🙇‍♂️</span>
-                <span class="text-xs text-slate-400">Gục Đầu (Head Down)</span>
-                <div class="text-lg font-bold text-purple-400 mt-1">7 lần</div>
-              </div>
-              <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
-                <span class="text-2xl block mb-1">👤❌</span>
-                <span class="text-xs text-slate-400">Người Lạ / Mất Mặt</span>
-                <div class="text-lg font-bold text-rose-400 mt-1">1 lần</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SUB-VIEW 5: REPORTS & SNAPSHOT MODAL -->
-      <div id="subViewReports" class="space-y-4 hidden">
-        <div class="bg-[#131B2E] border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-sm text-white">📸 Nhật Ký Ảnh Bằng Chứng Vi Phạm (Incident Snapshots)</h3>
-            <span class="text-xs text-slate-400 font-mono">Tự động chụp khi phát hiện ngủ gật</span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 hover:border-slate-700 transition cursor-pointer" onclick="openModal('92A-88888', 'Lê Quốc Huy', 'Ngủ gật 1.8s', 0.08, 28.5)">
-              <div class="aspect-video bg-black rounded-xl mb-2 flex items-center justify-center border border-red-900/50 relative overflow-hidden">
-                <span class="text-xs font-mono text-red-400">SNAPSHOT: 02:41 AM</span>
-                <span class="absolute top-2 right-2 bg-red-600 text-white text-[9px] px-1.5 py-0.5 rounded font-bold">L2 CRITICAL</span>
-              </div>
-              <div class="text-xs font-bold text-white">Xe: 92A-88888 &bull; Lê Quốc Huy</div>
-              <div class="text-[11px] text-slate-400">EAR: 0.08 &bull; PERCLOS: 28.5%</div>
-            </div>
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 hover:border-slate-700 transition cursor-pointer" onclick="openModal('43B-56789', 'Trần Văn Bình', 'Ngáp liên tục', 0.26, 18.5)">
-              <div class="aspect-video bg-black rounded-xl mb-2 flex items-center justify-center border border-amber-900/50 relative overflow-hidden">
-                <span class="text-xs font-mono text-amber-400">SNAPSHOT: 01:15 AM</span>
-                <span class="absolute top-2 right-2 bg-amber-600 text-white text-[9px] px-1.5 py-0.5 rounded font-bold">L1 WARNING</span>
-              </div>
-              <div class="text-xs font-bold text-white">Xe: 43B-56789 &bull; Trần Văn Bình</div>
-              <div class="text-[11px] text-slate-400">MAR: 0.72 &bull; PERCLOS: 18.5%</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- ================================================================= -->
-    <!-- WORKSPACE 3: DRIVER MOBILE PORTAL (CỔNG DI ĐỘNG TÀI XẾ - DACN1)   -->
-    <!-- ================================================================= -->
-    <div id="wsDriver" class="space-y-6 hidden flex flex-col items-center">
-      
-      <!-- SMARTPHONE SIMULATOR FRAME -->
-      <div class="w-full max-w-sm bg-slate-950 border-4 border-slate-800 rounded-[40px] shadow-2xl overflow-hidden relative flex flex-col min-h-[640px]">
-        
-        <!-- PHONE NOTCH & STATUS BAR -->
-        <div class="bg-slate-950 px-6 pt-3 pb-2 flex justify-between items-center text-[11px] text-slate-400 font-mono border-b border-slate-900">
-          <span>02:45</span>
-          <div class="w-16 h-4 bg-slate-900 rounded-full"></div>
-          <div class="flex gap-1">
-            <span>5G</span>
-            <span>100%</span>
-          </div>
-        </div>
-
-        <!-- DRIVER MOBILE CONTENT SWITCHER -->
-        <div class="flex-1 p-4 overflow-y-auto space-y-4 pb-20">
-          
-          <!-- DRIVER SUB-SCREEN 1: DASHBOARD -->
-          <div id="drvScreenHome" class="space-y-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-bold text-white">Xin chào, Văn An</h3>
-                <p class="text-xs text-slate-400">GPLX: GPLX001 &bull; Xe: 43A-12345</p>
-              </div>
-              <div class="w-10 h-10 rounded-full bg-cyan-600/30 border border-cyan-500/50 flex items-center justify-center text-cyan-300 font-bold">
-                VA
-              </div>
-            </div>
-
-            <!-- Current Shift Card -->
-            <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700 shadow-md">
-              <span class="text-[10px] font-mono text-cyan-400 uppercase tracking-widest block mb-1">Ca Chạy Hiện Tại</span>
-              <div class="text-sm font-bold text-white">Đà Nẵng &rarr; Hà Nội (QL1A)</div>
-              <div class="flex justify-between items-center mt-3 text-xs text-slate-300">
-                <span>Thời gian lái: <b class="text-amber-400">03h 12m</b></span>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px]">Đang lái an toàn</span>
-              </div>
-            </div>
-
-            <!-- Face Registration Quick Action Button -->
-            <button onclick="setDriverNav('face')" class="w-full p-3.5 rounded-2xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/50 text-cyan-300 text-xs font-bold flex items-center justify-between transition">
-              <div class="flex items-center gap-2.5">
-                <span class="text-lg">📷</span>
-                <div class="text-left">
-                  <div class="font-bold text-white">Đăng Ký Khuôn Mặt AI</div>
-                  <div class="text-[10px] text-slate-400">Cập nhật dữ liệu quét để nhận diện ca lái</div>
-                </div>
-              </div>
-              <span>&rarr;</span>
-            </button>
-
-            <!-- Recent Violations Widget -->
-            <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
-              <span class="text-xs font-bold text-slate-300 block mb-2">Cảnh báo trong ca gần nhất</span>
-              <div class="space-y-1.5 text-[11px] text-slate-400">
-                <div class="flex justify-between p-2 rounded bg-slate-800/60">
-                  <span>01:15 AM &bull; Ngáp liên tục</span>
-                  <span class="text-amber-400 font-semibold">Cảnh báo L1</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- DRIVER SUB-SCREEN 2: FACE REGISTRATION SCANNER (CHUẨN DACN1) -->
-          <div id="drvScreenFace" class="space-y-4 hidden">
-            <div class="flex items-center justify-between">
-              <button onclick="setDriverNav('home')" class="text-xs text-cyan-400">&larr; Quay lại</button>
-              <h4 class="text-sm font-bold text-white">Đăng Ký Khuôn Mặt AI</h4>
-              <div class="w-4"></div>
-            </div>
-
-            <p class="text-xs text-slate-400 text-center">
-              Nhìn thẳng vào khung quét, giữ khoảng cách 50cm và đảm bảo đủ ánh sáng trong cabin.
-            </p>
-
-            <!-- Face Scanner Simulation Viewport -->
-            <div class="relative aspect-[3/4] bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden flex items-center justify-center shadow-2xl">
-              <!-- Animated Face Outline -->
-              <div class="w-44 h-56 border-2 border-dashed border-cyan-400/60 rounded-[80px] flex items-center justify-center relative">
-                <div class="laser-line absolute left-0 right-0 h-0.5 bg-cyan-400 shadow-[0_0_12px_#22d3ee]"></div>
-                <span class="text-4xl text-cyan-500/40">👤</span>
-              </div>
-
-              <div class="absolute bottom-3 bg-black/80 px-3 py-1 rounded-full text-[10px] font-mono text-cyan-300 border border-cyan-700/50">
-                QUÉT 3D FACE LANDMARKS
-              </div>
-            </div>
-
-            <button onclick="triggerFaceCapture()" class="w-full py-3.5 rounded-2xl bg-cyan-600 hover:bg-cyan-500 font-bold text-xs text-white shadow-lg shadow-cyan-600/20 transition">
-              BẮT ĐẦU CHỤP DỮ LIỆU KHUÔN MẶT
-            </button>
-          </div>
-
-          <!-- DRIVER SUB-SCREEN 3: SCHEDULES -->
-          <div id="drvScreenSched" class="space-y-3 hidden">
-            <h4 class="text-sm font-bold text-white mb-2">Lịch Chạy Được Phân Công</h4>
-            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
-              <div class="font-bold text-cyan-400">Hôm nay (Thứ Ba)</div>
-              <div class="text-white">Xe: 43A-12345 &bull; Đà Nẵng &rarr; Hà Nội</div>
-              <div class="text-slate-400 text-[10px]">Giờ xuất bến: 21:00 PM</div>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
-              <div class="font-bold text-slate-400">Ngày mai (Thứ Tư)</div>
-              <div class="text-white">Nghỉ ca hồi phục sức khỏe</div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- MOBILE BOTTOM NAVIGATION BAR CHUẨN DACN1 -->
-        <div class="absolute bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 py-2.5 px-6 flex justify-between items-center text-[10px] text-slate-400">
-          <button onclick="setDriverNav('home')" id="dNavHome" class="flex flex-col items-center gap-1 text-cyan-400 font-bold">
-            <span class="text-base">🏠</span>
-            <span>Cabin</span>
-          </button>
-          <button onclick="setDriverNav('face')" id="dNavFace" class="flex flex-col items-center gap-1 hover:text-white">
-            <span class="text-base">📷</span>
-            <span>Quét Mặt</span>
-          </button>
-          <button onclick="setDriverNav('sched')" id="dNavSched" class="flex flex-col items-center gap-1 hover:text-white">
-            <span class="text-base">📅</span>
-            <span>Lịch Chạy</span>
-          </button>
-          <button onclick="alert('Hồ sơ tài xế: Nguyễn Văn An\nGPLX: GPLX001 - Hạng E\nĐơn vị: Đội Xe Miền Trung')" class="flex flex-col items-center gap-1 hover:text-white">
-            <span class="text-base">👤</span>
-            <span>Cá Nhân</span>
-          </button>
-        </div>
-
-      </div>
-
-    </div>
-
-    <!-- GLOBAL SNAPSHOT INCIDENT MODAL (DÙNG CHUNG) -->
-    <div id="snapshotModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
-      <div class="bg-[#131B2E] border border-slate-700 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h4 class="font-bold text-base text-white flex items-center gap-2">
-            <span>📸</span> Bằng Chứng Sự Kiện Vi Phạm (DACN1 Snapshot Record)
-          </h4>
-          <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
-        </div>
-        
-        <div class="relative aspect-video bg-black rounded-2xl border border-slate-700 flex items-center justify-center overflow-hidden">
-          <canvas id="modalCanvas" width="360" height="240" class="w-full h-full"></canvas>
-          <div class="absolute bottom-2 left-2 bg-black/80 px-2.5 py-1 rounded text-[10px] font-mono text-red-400 border border-red-900">
-            SNAPSHOT CÔNG NGHỆ IR &bull; TOẠ ĐỘ: 16.0544, 108.2022
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3 text-xs bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 font-mono">
-          <div><span class="text-slate-500">Biển số:</span> <span id="mPlate" class="font-bold text-white">43A-12345</span></div>
-          <div><span class="text-slate-500">Tài xế:</span> <span id="mDriver" class="font-bold text-slate-200">Nguyễn Văn An</span></div>
-          <div><span class="text-slate-500">EAR đo được:</span> <span id="mEar" class="text-red-400 font-bold">0.05</span></div>
-          <div><span class="text-slate-500">PERCLOS:</span> <span id="mPerclos" class="text-red-400 font-bold">32.0%</span></div>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2">
-          <button onclick="alert('Đã gửi thông báo cảnh báo tức thời tới phụ xe và điều vận ca đêm!')" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Gửi Cảnh Báo Phụ Xe</button>
-          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Đóng</button>
-        </div>
-      </div>
-    </div>
-
+    </section>
   </main>
 
-  <!-- JAVASCRIPT SIMULATION LOGIC -->
+  <!-- MODAL QUET QR CCCD -->
+  <div id="qrModal" class="modal-backdrop">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3>📷 Quét QR CCCD Tạo Tài khoản Tài xế</h3>
+        <button class="btn" onclick="closeQrModal()">Đóng</button>
+      </div>
+      <div class="card" style="margin-top:12px; background:#090D16;">
+        <div class="muted" style="margin-bottom:8px;">Camera `html5-qrcode` hoặc dán chuỗi QR CCCD mẫu (Fallback khi không có camera):</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input id="qrRawInput" placeholder="079200012345|272123456|LE MINH TUAN|20081993|Nam|Hai Chau, Da Nang|12052021" />
+          <button class="btn btn-primary" onclick="parseSampleQr()">Giả lập Quét / Parse QR</button>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div><label>Họ và tên</label><input id="fName" /></div>
+        <div><label>Số CCCD (12 số)</label><input id="fCccd" /></div>
+        <div><label>Ngày sinh</label><input id="fDob" /></div>
+        <div><label>Username gợi ý</label><input id="fUser" /></div>
+        <div><label>Địa chỉ</label><input id="fAddr" /></div>
+        <div><label>Số điện thoại</label><input id="fPhone" value="0905111222" /></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button class="btn" onclick="closeQrModal()">Hủy</button>
+        <button class="btn btn-safe" onclick="saveDriverFromModal()">Lưu Tài xế Mới</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sseToast" class="toast">
+    <div style="font-weight:700; color:var(--status-danger);">🚨 CẢNH BÁO SSE REALTIME — DROWSY</div>
+    <div class="muted" style="margin-top:4px;">Xe 43A-9999 • Nguyễn Văn An vừa nhắm mắt 1.6s (PERCLOS 28%). Đã chụp ảnh snapshot!</div>
+  </div>
+
   <script>
-    let curState = 'normal';
-    let ear = 0.32, perclos = 4.2, pitch = -2.5, mar = 0.24, risk = 5.0;
-    let audioOn = true, audioCtx = null, sirenOsc = null;
+    let isOffline = false;
+    let outboxPending = 0;
 
-    const cabinCanvas = document.getElementById('cabinCanvas');
-    const cCtx = cabinCanvas.getContext('2d');
-    const modalCanvas = document.getElementById('modalCanvas');
-    const mCtx = modalCanvas.getContext('2d');
-
-    function initAudio() {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function switchView(id, btn) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + id).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
     }
 
-    function playBeep(freq, type, duration) {
-      if (!audioOn) return;
-      initAudio();
+    function playBeep(freq, dur) {
       try {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, dur);
       } catch (e) {}
     }
 
-    function startSiren() {
-      if (!audioOn || sirenOsc) return;
-      initAudio();
-      try {
-        sirenOsc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        sirenOsc.type = 'sawtooth';
-        sirenOsc.frequency.setValueAtTime(650, audioCtx.currentTime);
-        sirenOsc.frequency.exponentialRampToValueAtTime(1150, audioCtx.currentTime + 0.3);
-        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-        sirenOsc.connect(gain);
-        gain.connect(audioCtx.destination);
-        sirenOsc.start();
-      } catch (e) {}
-    }
-
-    function stopSiren() {
-      if (sirenOsc) {
-        try { sirenOsc.stop(); sirenOsc.disconnect(); } catch (e) {}
-        sirenOsc = null;
-      }
-    }
-
-    function toggleAudio() {
-      audioOn = !audioOn;
-      document.getElementById('audioIcon').innerText = audioOn ? '🔊' : '🔇';
-      document.getElementById('audioStatus').innerText = audioOn ? 'Còi: Bật' : 'Còi: Tắt';
-      if (!audioOn) stopSiren();
-    }
-
-    // Workspace Switching
-    function setWorkspace(ws) {
-      ['Cabin', 'Admin', 'Driver'].forEach(w => {
-        const div = document.getElementById('ws' + w);
-        const btn = document.getElementById('navBtn' + w);
-        if (w.toLowerCase() === ws) {
-          div.classList.remove('hidden');
-          btn.className = 'px-4 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 bg-emerald-600 text-white shadow-md flex items-center gap-1.5';
-        } else {
-          div.classList.add('hidden');
-          btn.className = 'px-4 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 text-slate-400 hover:text-white flex items-center gap-1.5';
-        }
-      });
-    }
-
-    // Admin Sub-tabs
-    function setAdminSubTab(sub) {
-      const tabs = ['Dashboard', 'Drivers', 'Vehicles', 'Scheduler', 'Analytics', 'Reports'];
-      tabs.forEach(t => {
-        const view = document.getElementById('subView' + t);
-        const btn = document.getElementById('admTab' + t);
-        if (view && btn) {
-          if (t.toLowerCase() === sub) {
-            view.classList.remove('hidden');
-            btn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm flex items-center gap-1.5';
-          } else {
-            view.classList.add('hidden');
-            btn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1.5';
-          }
-        }
-      });
-    }
-
-    // Driver Mobile Sub-screens
-    function setDriverNav(screen) {
-      document.getElementById('drvScreenHome').classList.toggle('hidden', screen !== 'home');
-      document.getElementById('drvScreenFace').classList.toggle('hidden', screen !== 'face');
-      document.getElementById('drvScreenSched').classList.toggle('hidden', screen !== 'sched');
-      
-      document.getElementById('dNavHome').className = screen === 'home' ? 'flex flex-col items-center gap-1 text-cyan-400 font-bold' : 'flex flex-col items-center gap-1 text-slate-400';
-      document.getElementById('dNavFace').className = screen === 'face' ? 'flex flex-col items-center gap-1 text-cyan-400 font-bold' : 'flex flex-col items-center gap-1 text-slate-400';
-      document.getElementById('dNavSched').className = screen === 'sched' ? 'flex flex-col items-center gap-1 text-cyan-400 font-bold' : 'flex flex-col items-center gap-1 text-slate-400';
-    }
-
-    function triggerFaceCapture() {
-      alert('Đã quét xong 50 khung hình đặc trưng khuôn mặt!\nModel ID #01 của tài xế Nguyễn Văn An đã được cập nhật vào CSDL.');
-      setDriverNav('home');
-    }
-
-    // Cabin Simulation Engine
-    function simCabin(state) {
-      curState = state;
-      stopSiren();
-
-      const hud = document.getElementById('hudBox');
+    function setHudState(state) {
+      const frame = document.getElementById('hudFrame');
       const badge = document.getElementById('hudStateBadge');
-      const stateText = document.getElementById('hudStateText');
-      const stateDot = document.getElementById('hudStateDot');
-      const alarmOverlay = document.getElementById('cabinAlarmOverlay');
-      const calib = document.getElementById('calibBox');
-      const authTag = document.getElementById('hudAuthTag');
+      const ear = document.getElementById('earVal');
+      const earBar = document.getElementById('earBar');
+      const perclos = document.getElementById('perclosVal');
+      const perclosBar = document.getElementById('perclosBar');
+      const icon = document.getElementById('hudFaceIcon');
+      frame.classList.remove('warn', 'danger');
 
-      hud.className = 'bg-[#0B101D] border-2 rounded-3xl p-6 shadow-2xl relative overflow-hidden transition-all duration-300 ';
-      alarmOverlay.classList.add('hidden');
-      calib.classList.add('hidden');
-
-      if (state === 'normal') {
-        ear = 0.32; perclos = 4.2; pitch = -2.5; mar = 0.24; risk = 5.0;
-        hud.classList.add('border-emerald-500/40');
-        badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-emerald-950 text-emerald-400 border border-emerald-700 flex items-center gap-2';
-        stateText.innerText = 'TRẠNG THÁI: TỈNH TÁO';
-        stateDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
-        authTag.className = 'bg-emerald-950/70 border border-emerald-700/60 text-emerald-300 px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5';
-        authTag.innerHTML = '<span>✅ XÁC THỰC:</span> <b>Nguyễn Văn An (GPLX001)</b>';
-        playBeep(440, 'sine', 0.15);
-      } else if (state === 'yawn') {
-        ear = 0.28; perclos = 7.5; pitch = -4.0; mar = 0.72; risk = 28.0;
-        hud.classList.add('border-amber-500/60', 'animate-amber-glow');
-        badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-amber-950 text-amber-400 border border-amber-700 flex items-center gap-2';
-        stateText.innerText = 'CẢNH BÁO: NGÁP (MAR > 0.6)';
-        stateDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
-        playBeep(520, 'triangle', 0.25);
-      } else if (state === 'fatigue') {
-        ear = 0.23; perclos = 18.5; pitch = -11.0; mar = 0.45; risk = 55.0;
-        hud.classList.add('border-orange-500/70', 'animate-amber-glow');
-        badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-orange-950 text-orange-400 border border-orange-700 flex items-center gap-2';
-        stateText.innerText = 'CẢNH BÁO CẤP 1: MỆT MỎI TÍCH LŨY';
-        stateDot.className = 'w-2.5 h-2.5 rounded-full bg-orange-400 animate-ping';
-        playBeep(480, 'sawtooth', 0.35);
-      } else if (state === 'microsleep') {
-        ear = 0.05; perclos = 32.0; pitch = -18.0; mar = 0.20; risk = 95.0;
-        hud.classList.add('border-red-600');
-        alarmOverlay.classList.remove('hidden');
-        badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-red-950 text-red-400 border border-red-600 flex items-center gap-2';
-        stateText.innerText = '🚨 BÁO ĐỘNG ĐỎ: NGỦ GẬT!';
-        stateDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
-        startSiren();
-        syncAdminAlert();
-      } else if (state === 'headdown') {
-        ear = 0.24; perclos = 12.0; pitch = -26.5; mar = 0.18; risk = 60.0;
-        hud.classList.add('border-purple-500/60');
-        badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-purple-950 text-purple-300 border border-purple-700 flex items-center gap-2';
-        stateText.innerText = 'CẢNH BÁO CẤP 3: GỤC ĐẦU (PITCH < -20°)';
-        stateDot.className = 'w-2.5 h-2.5 rounded-full bg-purple-400 animate-ping';
-        playBeep(350, 'sawtooth', 0.3);
-      } else if (state === 'unknown_driver') {
-        ear = 0.30; perclos = 6.0; pitch = 0.0; mar = 0.22; risk = 80.0;
-        hud.classList.add('border-rose-600');
-        badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-rose-950 text-rose-300 border border-rose-600 flex items-center gap-2';
-        stateText.innerText = '⚠️ PHÁT HIỆN NGƯỜI LẠ LÁI XE!';
-        authTag.className = 'bg-rose-950/80 border border-rose-700 text-rose-300 px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5';
-        authTag.innerHTML = '<span>❌ CẢNH BÁO:</span> <b>Chưa được phân công xe này</b>';
-        playBeep(320, 'square', 0.4);
-      } else if (state === 'facelost') {
-        ear = 0.0; perclos = 0.0; pitch = 0.0; mar = 0.0; risk = 0.0;
-        hud.classList.add('border-slate-600');
-        badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-slate-800 text-slate-400 border border-slate-600 flex items-center gap-2';
-        stateText.innerText = 'KHÔNG TÌM THẤY KHUÔN MẶT';
-        playBeep(300, 'sine', 0.2);
+      if (state === 'AWAKE') {
+        badge.className = 'badge b-safe'; badge.textContent = '🟢 AWAKE (Tỉnh táo)';
+        ear.textContent = '0.31'; ear.style.color = 'var(--status-safe)'; earBar.style.width = '78%'; earBar.style.background = 'var(--status-safe)';
+        perclos.textContent = '7.2%'; perclos.style.color = 'var(--status-safe)'; perclosBar.style.width = '20%'; perclosBar.style.background = 'var(--status-safe)';
+        icon.textContent = '👀';
+      } else if (state === 'FATIGUED') {
+        frame.classList.add('warn');
+        badge.className = 'badge b-warn'; badge.textContent = '🟡 FATIGUED (Mệt mỏi)';
+        ear.textContent = '0.24'; ear.style.color = 'var(--status-warn)'; earBar.style.width = '55%'; earBar.style.background = 'var(--status-warn)';
+        perclos.textContent = '18.5%'; perclos.style.color = 'var(--status-warn)'; perclosBar.style.width = '62%'; perclosBar.style.background = 'var(--status-warn)';
+        icon.textContent = '😪';
+        playBeep(520, 220);
+      } else if (state === 'DISTRACTED') {
+        frame.classList.add('warn');
+        badge.className = 'badge b-warn'; badge.textContent = '🟡 DISTRACTED (Cúi/Quay đầu)';
+        document.getElementById('marVal').textContent = 'MAR: 0.25 • Pitch: -24.5° • Yaw: +2.0°';
+        icon.textContent = '⤵️';
+        playBeep(620, 250);
+      } else if (state === 'DROWSY') {
+        frame.classList.add('danger');
+        badge.className = 'badge b-danger'; badge.textContent = '🔴 DROWSY (NGỦ GẬT — CÒI HÚ!)';
+        ear.textContent = '0.11'; ear.style.color = 'var(--status-danger)'; earBar.style.width = '18%'; earBar.style.background = 'var(--status-danger)';
+        perclos.textContent = '29.4%'; perclos.style.color = 'var(--status-danger)'; perclosBar.style.width = '92%'; perclosBar.style.background = 'var(--status-danger)';
+        icon.textContent = '🚨';
+        playBeep(960, 450);
+        if (isOffline) {
+          outboxPending++;
+          updateOutboxBadge();
+        }
       }
-
-      updateTelemetry();
-      drawFace();
     }
 
-    function updateTelemetry() {
-      document.getElementById('earText').innerText = ear.toFixed(2);
-      document.getElementById('perclosText').innerHTML = perclos.toFixed(1) + '<span class="text-lg font-normal text-slate-400">%</span>';
-      document.getElementById('pitchText').innerText = pitch.toFixed(1) + '°';
-      document.getElementById('marText').innerText = mar.toFixed(2);
-      document.getElementById('riskText').innerText = risk.toFixed(1) + '%';
-      document.getElementById('riskText').className = risk >= 70 ? 'text-xl font-bold font-mono text-red-400' : (risk >= 40 ? 'text-xl font-bold font-mono text-amber-400' : 'text-xl font-bold font-mono text-emerald-400');
-
-      const earPct = Math.min(100, Math.max(0, (ear / 0.40) * 100));
-      const perclosPct = Math.min(100, Math.max(0, (perclos / 35.0) * 100));
-      
-      const earBar = document.getElementById('earProgress');
-      earBar.style.width = earPct + '%';
-      earBar.className = ear < 0.22 ? 'bg-red-500 h-full rounded-full' : (ear < 0.26 ? 'bg-amber-500 h-full rounded-full' : 'bg-emerald-500 h-full rounded-full');
-
-      const perBar = document.getElementById('perclosProgress');
-      perBar.style.width = perclosPct + '%';
-      perBar.className = perclos >= 25 ? 'bg-red-500 h-full rounded-full' : (perclos >= 15 ? 'bg-amber-500 h-full rounded-full' : 'bg-emerald-500 h-full rounded-full');
-    }
-
-    function drawFace() {
-      cCtx.clearRect(0, 0, cabinCanvas.width, cabinCanvas.height);
-      mCtx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
-
-      if (curState === 'facelost') {
-        cCtx.fillStyle = '#64748b'; cCtx.font = '13px monospace'; cCtx.textAlign = 'center';
-        cCtx.fillText('CAMERA IR: KHÔNG TÌM THẤY MẶT', cabinCanvas.width / 2, cabinCanvas.height / 2);
-        return;
+    function updateOutboxBadge() {
+      const b = document.getElementById('outboxBadge');
+      if (isOffline) {
+        b.className = 'badge b-warn';
+        b.textContent = `OFFLINE • SQLite Outbox: ${outboxPending} pending`;
+      } else {
+        b.className = 'badge b-cyan';
+        b.textContent = `ONLINE • SQLite Outbox: 0 pending (SYNCED)`;
       }
-
-      [cCtx, mCtx].forEach((c, idx) => {
-        const cx = (idx === 0 ? cabinCanvas.width : modalCanvas.width) / 2;
-        const cy = (idx === 0 ? cabinCanvas.height : modalCanvas.height) / 2 + (pitch < -15 ? 25 : 0);
-
-        c.strokeStyle = curState === 'microsleep' ? '#ef4444' : (curState === 'fatigue' ? '#f59e0b' : '#10b981');
-        c.lineWidth = 1.5;
-        c.beginPath();
-        c.ellipse(cx, cy, 55, 75, 0, 0, Math.PI * 2);
-        c.stroke();
-
-        const eyeH = Math.max(2, ear * 40);
-        c.fillStyle = curState === 'microsleep' ? '#ef4444' : '#38bdf8';
-        c.beginPath(); c.ellipse(cx - 24, cy - 15, 14, eyeH, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-        c.beginPath(); c.ellipse(cx + 24, cy - 15, 14, eyeH, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-
-        const mouthH = Math.max(4, mar * 30);
-        c.beginPath(); c.ellipse(cx, cy + 35, 20, mouthH, 0, 0, Math.PI * 2); c.stroke();
-
-        c.fillStyle = '#ffffff';
-        [[-24, -15], [24, -15], [0, 5], [-12, 35], [12, 35]].forEach(([dx, dy]) => {
-          c.beginPath(); c.arc(cx + dx, cy + dy, 2, 0, Math.PI * 2); c.fill();
-        });
-      });
     }
 
-    function syncAdminAlert() {
-      document.getElementById('admWarnCount').innerText = '15';
-      const cellState = document.getElementById('admRow1State');
-      cellState.innerHTML = '<span class="px-2.5 py-0.5 rounded-full bg-red-950 text-red-400 border border-red-800 text-[10px] font-bold animate-pulse">NGỦ GẬT 1.8s</span>';
-      document.getElementById('admRow1Metrics').className = 'p-3 font-mono text-red-400 font-bold';
-      document.getElementById('admRow1Metrics').innerText = '0.05 / 32.0%';
-      document.getElementById('admRow1Risk').className = 'p-3 font-mono text-red-400 font-bold';
-      document.getElementById('admRow1Risk').innerText = '95.0%';
+    function toggleOffline() {
+      isOffline = !isOffline;
+      if (!isOffline) outboxPending = 0;
+      updateOutboxBadge();
     }
 
-    function openModal(plate, driver, type, earV, perV) {
-      document.getElementById('mPlate').innerText = plate;
-      document.getElementById('mDriver').innerText = driver;
-      document.getElementById('mEar').innerText = earV;
-      document.getElementById('mPerclos').innerText = perV + '%';
-      document.getElementById('snapshotModal').classList.remove('hidden');
-      drawFace();
+    function simulateSseAlert() {
+      const tbody = document.getElementById('alertsTbody');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>43A-9999</td><td>Nguyễn Văn An</td><td><span class="badge b-danger">DROWSY</span></td><td><span class="badge b-danger">NEW</span></td><td><button class="btn btn-warn" onclick="advanceAlert(this)">Xác nhận</button></td>`;
+      tbody.prepend(tr);
+      const toast = document.getElementById('sseToast');
+      toast.style.display = 'block';
+      playBeep(880, 300);
+      setTimeout(() => { toast.style.display = 'none'; }, 4000);
+      recountNew();
     }
 
-    function closeModal() {
-      document.getElementById('snapshotModal').classList.add('hidden');
+    function advanceAlert(btn) {
+      const tr = btn.closest('tr');
+      const statusCell = tr.children[3];
+      if (btn.textContent === 'Xác nhận') {
+        statusCell.innerHTML = '<span class="badge b-warn">ACKNOWLEDGED</span>';
+        btn.textContent = 'Đã xử lý'; btn.className = 'btn btn-safe';
+      } else {
+        statusCell.innerHTML = '<span class="badge b-safe">RESOLVED</span>';
+        btn.outerHTML = '<span class="muted">Đã ghi audit_log</span>';
+      }
+      recountNew();
     }
 
-    drawFace();
+    function recountNew() {
+      const count = Array.from(document.querySelectorAll('#alertsTbody tr')).filter(r => r.children[3].textContent.includes('NEW')).length;
+      document.getElementById('kpiNew').textContent = count;
+    }
+
+    function openQrModal() { document.getElementById('qrModal').classList.add('open'); }
+    function closeQrModal() { document.getElementById('qrModal').classList.remove('open'); }
+
+    function parseSampleQr() {
+      const raw = document.getElementById('qrRawInput').value.trim() || '079200012345|272123456|LE MINH TUAN|20081993|Nam|Hai Chau, Da Nang|12052021';
+      document.getElementById('qrRawInput').value = raw;
+      const parts = raw.split('|');
+      if (parts.length < 6) return alert('Chuỗi QR CCCD không hợp lệ (422). Vui lòng nhập tay.');
+      const cccd = parts[0], name = parts[2], dobRaw = parts[3], addr = parts[5];
+      const dob = dobRaw.length === 8 ? `${dobRaw.slice(4,8)}-${dobRaw.slice(2,4)}-${dobRaw.slice(0,2)}` : dobRaw;
+      const user = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      document.getElementById('fName').value = name;
+      document.getElementById('fCccd').value = cccd;
+      document.getElementById('fDob').value = dob;
+      document.getElementById('fAddr').value = addr;
+      document.getElementById('fUser').value = user;
+    }
+
+    function saveDriverFromModal() {
+      const name = document.getElementById('fName').value.trim();
+      const cccd = document.getElementById('fCccd').value.trim();
+      const user = document.getElementById('fUser').value.trim();
+      const phone = document.getElementById('fPhone').value.trim();
+      if (!name || !cccd || !user) return alert('Vui lòng quét QR hoặc nhập đủ Họ tên, CCCD, Username.');
+      const masked = cccd.length >= 6 ? cccd.slice(0,3) + '******' + cccd.slice(-3) : cccd;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${name}</td><td>${user}</td><td>${masked}</td><td>${phone}</td><td><span class="badge b-cyan">DRIVER</span></td>`;
+      document.getElementById('driversTbody').prepend(tr);
+      document.getElementById('kpiDrivers').textContent = document.querySelectorAll('#driversTbody tr').length;
+      closeQrModal();
+    }
+
+    function setMobileTab(tab, btn) {
+      document.querySelectorAll('.mobile-nav button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const body = document.getElementById('mobileBody');
+      if (tab === 'home') {
+        body.innerHTML = `<div class="card" style="margin-bottom:12px;"><div class="muted">Xin chào tài xế</div><div style="font-weight:700; font-size:18px; margin:2px 0;">Nguyễn Văn An</div><div class="muted">Xe được giao: <strong style="color:#fff;">43A-9999</strong> (Xe tải 15T)</div></div><div class="card"><div style="font-weight:700; color:var(--accent-cyan); font-size:13px;">📅 Ca chạy sắp tới</div><div style="margin-top:4px; font-size:13px;">Hôm nay • 20:00 – 04:00 (Đà Nẵng → Quảng Trị)</div></div>`;
+      } else if (tab === 'schedule') {
+        body.innerHTML = `<div class="card" style="margin-bottom:10px;"><div style="font-weight:700;">Ca #102 — Đà Nẵng → Quảng Trị</div><div class="muted">20:00 – 04:00 • Xe 43A-9999</div><span class="badge b-cyan" style="margin-top:6px;">SCHEDULED</span></div><div class="card"><div style="font-weight:700;">Ca #101 — Đà Nẵng → Quảng Ngãi</div><div class="muted">Hôm qua • Xe 43A-9999</div><span class="badge b-safe" style="margin-top:6px;">COMPLETED</span></div>`;
+      } else if (tab === 'alerts') {
+        body.innerHTML = `<div class="card" style="margin-bottom:10px;"><div style="display:flex; justify-content:space-between;"><strong>DROWSY</strong><span class="badge b-safe">RESOLVED</span></div><div class="muted" style="margin-top:4px;">02:15 • PERCLOS 28.5% • Có ảnh snapshot (JWT-protected)</div></div><div class="card"><div style="display:flex; justify-content:space-between;"><strong>FATIGUED</strong><span class="badge b-safe">RESOLVED</span></div><div class="muted" style="margin-top:4px;">01:05 • Ngáp liên tục 24 frames</div></div>`;
+      } else if (tab === 'incident') {
+        body.innerHTML = `<div class="card"><div style="font-weight:700; margin-bottom:8px;">⚠️ Gửi Báo cáo Sự cố</div><label>Tiêu đề</label><input placeholder="Ví dụ: Camera bị lỏng cáp" style="margin-bottom:8px;"/><label>Mô tả chi tiết</label><textarea rows="3" placeholder="Mô tả tình trạng xe/camera..."></textarea><button class="btn btn-primary" style="width:100%; margin-top:10px; min-height:44px;" onclick="alert('Đã gửi báo cáo sự cố tới Quản lý!')">Gửi báo cáo</button></div>`;
+      } else {
+        body.innerHTML = `<div class="card"><div style="font-weight:700; margin-bottom:8px;">👤 Hồ sơ Cá nhân (IDOR-safe)</div><label>Họ tên</label><input value="Nguyễn Văn An" disabled style="margin-bottom:8px;"/><label>Số điện thoại</label><input value="0901234567" style="margin-bottom:8px;"/><label>Địa chỉ</label><input value="Quận 1, TP HCM"/><button class="btn btn-safe" style="width:100%; margin-top:10px; min-height:44px;" onclick="alert('Đã cập nhật hồ sơ thành công!')">Cập nhật</button></div>`;
+      }
+    }
   </script>
 </body>
 </html>

@@ -1,36 +1,31 @@
 # SleepAlert AI Design Review & Ergonomic Assessment Report
 
 > **Provenance**
-> - **Source prompt:** [P4.4 -- AI Design Review](../prompts/review-design.prompt.md)
-> - **Artifact status:** Accepted reviewed sample
-> - **Human action:** Evaluated critique findings, prioritized ergonomic fixes, and confirmed automotive safety and fleet management standards.
-> - **Reproduction note:** Structured heuristic review conducted prior to code implementation and synced with DACN1 architecture.
+> - **Source prompt:** [P4.4 — AI Design Review](../prompts/review-design.prompt.md)
+> - **Artifact status:** `Accepted & Updated (MVP Locked — 2026-12-07)`
+> - **Human action:** `MEMBER_01` re-audited Chapter 4 design against the locked MVP decisions, removed Face 128D & native Mobile App items, and verified QR CCCD fallback & Mobile-first Web usability.
 
 ---
 
-## 1. Phuong phap Danh gia va Tieu chuan So chieu
-
-Doi ngu phat trien da su dung cac tieu chuan quoc te ve cong thai hoc phuong tien giao thong va quan ly doi xe de tham dinh:
-- **NHTSA Visual-Manual Driver Distraction Guidelines:** Quy dinh tai xe khong duoc roi mat khoi mat duong qua 2.0 giay cho mot tac vu, va moi lan liec nhin khong qua 1.0 giay.
-- **ISO 15008:** Yeu cau ve do tuong phan, kich thuoc ky tu va goc nhin cua man hinh hien thi trong xe co gioi ban ngay lan ban dem.
-- **WCAG 2.1 AAA:** Do tuong phan mau sac cho cac trang thai nguy hiem toi thieu dat ty le 7:1.
+## 1. Tiêu chuẩn Đối chiếu
+- **NHTSA Driver Distraction Guidelines:** Thời gian liếc nhìn HUD $\le 1.0$s.
+- **WCAG 2.1 AA/AAA:** Độ tương phản chữ/nền trên Night-mode `#090D16` đạt $\ge 7:1$ cho trạng thái cảnh báo.
+- **Mobile Ergonomics:** Vùng chạm nút tối thiểu `44px × 44px`, không tràn ngang ở `375px`.
 
 ---
 
-## 2. Bang Tham dinh Chi tiet (Findings & Prioritized Actions)
+## 2. Bảng Thẩm định Thiết kế (Findings & Resolutions)
 
-| ID | Linh vuc | Muc do | Van de nhan dien tu DACN1 goc | Co so cong thai hoc | Hanh dong khac phuc da ap dung |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **F1** | Glanceability | CRITICAL | DACN1 goc chi co bang HTML admin, chua co HUD ban dem toi uu cho tai xe. | Doc bang so lieu ton > 3s gay xao nhang nghiem trong khi lai xe. | Thiet ke HUD chuyen biet voi 3 trang thai mau toan man hinh (Normal, Warn, Danger Strobe) va chu so lon. |
-| **F2** | Night-Vision | HIGH | Giao dien sang mau gay choi mat ban dem. | Anh sang nen lam co dong tu mat tai xe, giam tam nhin ngoai xe. | Doi sang nen True Black (#090D16), hap thu anh sang thua, bao ve thi luc ban dem. |
-| **F3** | Audio Bias | HIGH | Chi bao dong tren man hinh khi ngu gat. | Khi ngu gat mat dang nham, khong the doc man hinh. | Tich hop Web Audio API phat coi hu Sawtooth 850-1150Hz tuc thi (< 500ms) kem Voice tieng Viet. |
-| **F4** | Driver Auth | HIGH | Chua truc quan hoa viec doi soat nguoi lai hop le tren xe. | Nguy co tai xe khong du dieu kien hoac chua gan ca tu y dieu khien xe. | Bo sung the xac thuc khuon mat FaceID ngay tren thanh Header buong lai va canh bao tai xe la. |
-| **F5** | Mobile Usability | MEDIUM | Dang ky khuon mat chua co huong dan truc quan. | Nguoi dung boi roi khong biet da quet du goc khuon mat hay chua. | Thiet ke Mobile Face Register voi vong oval cong nghe, hieu ung laser quet va chi bao mau (1/3, 2/3, 3/3). |
-| **F6** | Fleet Triage | MEDIUM | Bang danh sach xe khong lam noi bat xe dang ngu gat. | Quan ly doi xe kho phat hien kip thoi xe dang gap nan giua hang chuc xe. | Tu dong phan loai va ghim xe BAO DONG DO len dau bang, kem nut mo Snapshot bang chung tuc thi. |
+| ID | Lĩnh vực | Mức độ | Phát hiện | Cách khắc phục đã áp dụng |
+| :---: | :--- | :---: | :--- | :--- |
+| **F1** | Scope Alignment | **CRITICAL** | Bản thiết kế cũ còn chứa luồng FaceID 128D trên cabin và Mobile App riêng có màn hình Quét khuôn mặt. | Loại bỏ hoàn toàn Face 128D & Mobile Native; chuyển sang **Driver Mobile-first Web Responsive** và **Hiệu chuẩn mắt 3s** thuần túy. |
+| **F2** | QR CCCD Resilience | **HIGH** | Nếu máy demo không có camera phụ hoặc chạy HTTP LAN, trình duyệt chặn `getUserMedia` khiến Admin không tạo được tài xế. | Bổ sung 2 cơ chế dự phòng ngay trong Modal QR CCCD: **Dán chuỗi QR mẫu** và **Nhập tay trực tiếp**. |
+| **F3** | Night-Vision HUD | **HIGH** | Giao diện sáng gây chói mắt tài xế chạy đêm. | Áp dụng nền `#090D16`, viền màu trạng thái và phát còi/giọng nói bất đồng bộ $\le 500$ms. |
+| **F4** | Alert Triage | **HIGH** | Quản lý dễ bỏ sót cảnh báo đỏ nếu phải tải lại trang thủ công. | Tích hợp SSE Realtime Toast + nút 1 chạm chuyển trạng thái `NEW → ACKNOWLEDGED → RESOLVED / FALSE_ALARM`. |
+| **F5** | Device Visibility | **MEDIUM** | Admin không biết thiết bị camera trên xe bị rút nguồn hay tụt FPS. | Bổ sung bảng thiết bị với badge 3 mức sức khỏe (`ONLINE_HEALTHY`, `ONLINE_DEGRADED`, `OFFLINE`) + số sự kiện Outbox tồn đọng. |
+| **F6** | Mobile Touch | **MEDIUM** | Bảng dữ liệu rộng bị vỡ layout trên điện thoại tài xế. | Chuyển sang bố cục Card dọc + Bottom Navigation 5 mục trên `DriverLayout`. |
 
 ---
 
-## 3. Ket luan cua Phien Review
-
-1. **Phe duyet He sinh thai Toan dien:** Ca 3 khong gian trai nghiem (In-Cabin Cockpit, Central Fleet Management Portal, Driver Mobile App) dap ung day du yeu cau hoc phan va ke thua tron ven suc manh tu DACN1.
-2. **San sang Trien khai:** Ban mau tuong tac (prototype/index.html) hoat dong muot ma va hoan toan doc lap, san sang buoc sang Chapter 5 (Thiet ke Kien truc Phan mem).
+## 3. Kết luận
+Thiết kế Chương 4 và `prototype/index.html` đã khớp 100% với 14 yêu cầu MVP (`MVP-01` → `MVP-14`), sẵn sàng cho `MEMBER_02` đồng bộ `docs/design/` và bước sang Chương 5 (Kiến trúc & DB/API).
