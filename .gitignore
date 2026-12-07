@@ -40,6 +40,7 @@ env/
 # Models, Weights, and Datasets
 *.pkl
 *.yml
+!docker-compose.yml
 *.h5
 *.tflite
 *.onnx
@@ -49,8 +50,11 @@ dataset/
 # Logs & Runtime Artefacts
 logs/
 snapshots/
+storage/
 exports/
 *.log
+*.sqlite3
+*.db
 
 # Environment variables
 .env
