@@ -114,6 +114,12 @@ class AsyncAudioEngine:
         now = time.monotonic()
         if (now - self._last_siren_time) >= self._siren_cooldown:
             self._last_siren_time = now
+            if self._queue.full():
+                try:
+                    self._queue.get_nowait()
+                    self._queue.task_done()
+                except queue.Empty:
+                    pass
             return self._enqueue("SIREN", None)
         return False
 
