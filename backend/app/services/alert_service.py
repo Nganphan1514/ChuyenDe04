@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 from typing import List, Optional, Tuple
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from backend.app.core.config import get_settings
 from backend.app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
@@ -144,7 +144,11 @@ def list_alerts(
     alert_type: Optional[str] = None,
     driver_id: Optional[int] = None,
 ) -> List[AlertResponse]:
-    q = db.query(AlertEvent)
+    q = db.query(AlertEvent).options(
+        joinedload(AlertEvent.driver).joinedload(Driver.user),
+        joinedload(AlertEvent.vehicle),
+        joinedload(AlertEvent.device),
+    )
     if status_filter:
         q = q.filter(AlertEvent.status == status_filter)
     if alert_type:
@@ -261,7 +265,12 @@ def record_heartbeat(device: CameraDevice, payload: HeartbeatRequest, db: Sessio
 
 
 def list_devices(db: Session) -> List[DeviceResponse]:
-    devices = db.query(CameraDevice).order_by(CameraDevice.id.asc()).all()
+    devices = (
+        db.query(CameraDevice)
+        .options(joinedload(CameraDevice.vehicle))
+        .order_by(CameraDevice.id.asc())
+        .all()
+    )
     return [to_device_response(d) for d in devices]
 
 

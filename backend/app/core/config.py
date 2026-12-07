@@ -39,6 +39,13 @@ class Settings(BaseSettings):
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    def validate_production_secrets(self) -> None:
+        """Fail fast if production mode is started with the default development JWT secret."""
+        if self.app_env.lower() == "production" and (
+            "dev-only" in self.jwt_secret_key or len(self.jwt_secret_key) < 32
+        ):
+            raise RuntimeError("JWT_SECRET_KEY must be set to a strong >=32-char secret in production")
+
 
 @lru_cache
 def get_settings() -> Settings:

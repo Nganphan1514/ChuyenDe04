@@ -1,9 +1,9 @@
 """Fleet business logic: Vehicles, Conflict-Free Schedules, Incidents, Notifications."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import and_, or_
-from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload
 
 from backend.app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
 from backend.app.models.fleet import Schedule, Vehicle
@@ -28,8 +28,20 @@ def _to_vehicle_response(v: Vehicle) -> VehicleResponse:
     )
 
 
+def _to_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def list_vehicles(db: Session) -> List[VehicleResponse]:
-    return [_to_vehicle_response(v) for v in db.query(Vehicle).order_by(Vehicle.id.desc()).all()]
+    vehicles = (
+        db.query(Vehicle)
+        .options(joinedload(Vehicle.default_driver).joinedload(Driver.user))
+        .order_by(Vehicle.id.desc())
+        .all()
+    )
+    return [_to_vehicle_response(v) for v in vehicles]
 
 
 def create_vehicle(payload: VehicleCreateRequest, db: Session) -> VehicleResponse:
@@ -120,13 +132,15 @@ def _assert_no_schedule_conflict(
     end_time: datetime,
     exclude_schedule_id: Optional[int] = None,
 ) -> None:
-    if end_time <= start_time:
+    start_utc = _to_utc(start_time)
+    end_utc = _to_utc(end_time)
+    if end_utc <= start_utc:
         raise AppError("end_time must be strictly greater than start_time", status_code=422)
 
     query = db.query(Schedule).filter(
         Schedule.status.in_(["SCHEDULED", "IN_PROGRESS"]),
-        Schedule.start_time < end_time,
-        Schedule.end_time > start_time,
+        Schedule.start_time < end_utc,
+        Schedule.end_time > start_utc,
         or_(Schedule.driver_id == driver_id, Schedule.vehicle_id == vehicle_id),
     )
     if exclude_schedule_id is not None:
@@ -151,7 +165,10 @@ def list_schedules(
     vehicle_id: Optional[int] = None,
     status_filter: Optional[str] = None,
 ) -> List[ScheduleResponse]:
-    q = db.query(Schedule)
+    q = db.query(Schedule).options(
+        joinedload(Schedule.driver).joinedload(Driver.user),
+        joinedload(Schedule.vehicle),
+    )
     if driver_id is not None:
         q = q.filter(Schedule.driver_id == driver_id)
     if vehicle_id is not None:

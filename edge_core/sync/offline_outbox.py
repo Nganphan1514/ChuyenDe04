@@ -35,6 +35,9 @@ class OfflineOutbox:
 
     def _init_schema(self) -> None:
         with self._lock:
+            if self.db_path != ":memory:":
+                self._conn.execute("PRAGMA journal_mode=WAL")
+                self._conn.execute("PRAGMA busy_timeout=5000")
             self._conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS outbox_events (

@@ -31,6 +31,16 @@ router = APIRouter(tags=["Alerts"])
 
 VALID_ALERT_TYPES = {"DROWSY", "FATIGUED", "DISTRACTED", "FACE_LOST"}
 VALID_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+MAX_SNAPSHOT_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def _validate_snapshot_bytes(data: bytes) -> None:
+    if len(data) > MAX_SNAPSHOT_BYTES:
+        raise HTTPException(status_code=413, detail="Snapshot exceeds 5 MB limit")
+    is_jpeg = data.startswith(b"\xff\xd8\xff")
+    is_png = data.startswith(b"\x89PNG\r\n\x1a\n")
+    if not (is_jpeg or is_png):
+        raise HTTPException(status_code=400, detail="Snapshot must be a valid JPEG or PNG image")
 
 
 @router.post("/internal/alerts", response_model=InternalAlertIngestResponse, status_code=status.HTTP_201_CREATED)
@@ -57,6 +67,8 @@ async def receive_edge_alert(
         raise HTTPException(status_code=422, detail=f"Invalid severity '{severity}'")
 
     snapshot_bytes = await snapshot.read() if snapshot is not None else None
+    if snapshot_bytes:
+        _validate_snapshot_bytes(snapshot_bytes)
     alert_resp, idempotent_hit = ingest_edge_alert(
         device=device,
         event_id=event_id,
