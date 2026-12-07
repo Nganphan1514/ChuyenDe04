@@ -59,6 +59,14 @@ Toàn bộ tiến trình làm việc có sự hỗ trợ của AI, các Review G
 
 ---
 
+### Hồ sơ Chương 7–9
+
+* [Chương 7 — Review và refactoring](chapter-07-ai-refactoring-and-code-review/GUIDELINE.md)
+* [Chương 8 — Kiểm thử](chapter-08-ai-for-software-testing/GUIDELINE.md)
+* [Chương 9 — Tài liệu và bàn giao](chapter-09-ai-documentation-and-communication/GUIDELINE.md)
+
+Xem [hướng dẫn chạy API, kiểm thử và demo](chapter-09-ai-documentation-and-communication/docs/handoff.md).
+
 ## 🏛️ Kiến trúc hệ thống phân tầng (Edge-to-Fleet Architecture)
 
 ```text
