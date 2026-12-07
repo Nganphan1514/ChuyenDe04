@@ -1,55 +1,46 @@
 # SleepAlert Master Product Design Specification
 
 > **Provenance**
-> - **Source prompt:** [P4.3 -- Create Prototype](../prompts/create-prototype.prompt.md)
-> - **Artifact status:** Accepted reviewed sample
-> - **Human action:** Approved multi-space design tokens, automotive glanceability, mobile ergonomics, and acoustic warning hierarchy.
-> - **Reproduction note:** Governs all visual, interaction, and component implementations across Edge HUD, Fleet Cloud Portal, and Mobile Driver App.
+> - **Source prompt:** [P4.3 — Create Prototype](../prompts/create-prototype.prompt.md)
+> - **Artifact status:** `Accepted & Updated (MVP Locked — 2026-12-07)`
+> - **Human action:** `MEMBER_01` aligned design tokens, responsive breakpoints, and UX guidelines across Edge HUD, Admin Desktop Web (+ QR CCCD), and Driver Mobile-first Web Responsive.
 
 ---
 
-## 1. Triet ly Thiet ke 3 Khong gian Trai nghiem (Ecosystem Design Philosophy)
+## 1. Triết lý Thiết kế 3 Không gian Trải nghiệm
 
-He thong SleepAlert ket hop hai hoa 3 moi truong su dung voi cac nguyen tac cong thai hoc dac thu ke thua tu DACN1:
-
-1. **In-Cabin Edge Cockpit:**
-   - **Quy tac Liec mat 1 giay (1-Second Glanceability Rule):** Tai xe chi can liec mat duoi 1.0 giay la nam duoc tron ven trang thai an toan cua minh. Toan bo thong tin chinh duoc bieu thi qua mau sac vien man hinh (Xanh / Ho phach / Do) va chu so lon.
-   - **Bao ve Thi giac Ban dem (Night-Drive Pupil Protection):** Nen True Black (#090D16), cam anh sang xanh choi loa lam mu tam thoi mat tai xe khi nhin ra duong toi.
-   - **Uu tien Am thanh truoc Hinh anh (Acoustic Dominance):** Khi tai xe nham mat ngu gat, coi bao dong Web Audio API (Sawtooth 850-1150Hz) va Voice tieng Viet la kenh tac dong chinh de cuu mang.
-2. **Central Fleet Portal:**
-   - Mat do thong tin cao (High Information Density), truc quan hoa du lieu tuc thi, co che loc va ghim xe nguy cap (Critical Priority Pinning).
-3. **Driver Mobile App:**
-   - Than thien mot tay (One-handed Ergonomics), dieu huong bang Bottom Navigation, truc quan hoa luong quet FaceID voi hieu ung laser scan va phan hoi xuc giac.
+1. **In-Cabin Edge HUD:**
+   - **Liếc mắt $\le 1$ giây (1-Second Glanceability):** Dùng viền màu trạng thái (`#10B981` Xanh / `#F59E0B` Hổ phách / `#EF4444` Đỏ) và chỉ số EAR/PERCLOS cỡ lớn.
+   - **Bảo vệ thị giác ban đêm:** Nền Deep Night `#090D16`, không dùng nền trắng chói.
+   - **Ưu tiên âm thanh:** Khi tài xế nhắm mắt, còi báo động và giọng nói tiếng Việt bất đồng bộ ($\le 500$ms) là kênh cứu sinh chính.
+2. **Admin Fleet Portal (Desktop-first `>= 1024px`):**
+   - Sidebar cố định trái, mật độ dữ liệu tối ưu, nhận cảnh báo SSE tức thì dạng Toast + Modal Snapshot, quy trình Quét QR CCCD 1 chạm kèm fallback nhập tay.
+3. **Driver Portal (Mobile-first Web Responsive `375px – 768px`):**
+   - Truy cập trên trình duyệt điện thoại, điều hướng bằng **Bottom Navigation Bar** cố định đáy màn hình, mọi nút bấm có vùng chạm tối thiểu `44px × 44px`, không tràn cuộn ngang.
 
 ---
 
-## 2. He thong Tokens Thiet ke (Design Tokens)
+## 2. Hệ thống Design Tokens (Tailwind / CSS Variables)
 
-| Ten Token | Ma Hex | Muc dich va Y nghia |
+| Tên Token | Mã Hex | Mục đích sử dụng |
 | :--- | :--- | :--- |
-| --surface-deep | #090D16 | Nen man hinh buong lai ban dem, hap thu anh sang thua |
-| --surface-card | #101726 | Be mat the chi so, co vien manh phan tach |
-| --surface-modal | #0F172A | Nen cua so pop-up xem anh vi pham Snapshot |
-| --border-subtle | #1E293B | Vien ngan cach khu vuc, do tuong phan vua du |
-| --status-safe | #10B981 | Xanh luc bao diu mat: He thong an toan, tinh tao |
-| --status-warn | #F59E0B | Ho phach: Met moi tich luy, ngap, can chu y |
-| --status-danger | #EF4444 | Do khan cap: Ngu gat microsleep, coi bao dong |
-| --accent-cyan | #06B6D4 | Cyan cong nghe cao: Quet Face Mesh va Laser Mobile |
-| --text-primary | #F8FAFC | Trang sang tu nhien, hien thi thong so chinh |
-| --text-muted | #94A3B8 | Xam trung tinh, danh cho nhan phu va don vi do |
+| `--surface-deep` | `#090D16` | Nền chính Night-mode cho cả Edge HUD và Web |
+| `--surface-card` | `#101726` | Nền thẻ KPI, bảng dữ liệu, khung form |
+| `--surface-modal` | `#0F172A` | Nền Modal xem Snapshot & Modal Quét QR CCCD |
+| `--border-subtle` | `#1E293B` | Viền phân tách mềm dịu mắt |
+| `--status-safe` | `#10B981` | `AWAKE` / `ONLINE_HEALTHY` / `RESOLVED` |
+| `--status-warn` | `#F59E0B` | `FATIGUED` / `DISTRACTED` / `ONLINE_DEGRADED` / `ACKNOWLEDGED` |
+| `--status-danger` | `#EF4444` | `DROWSY` / `OFFLINE` / `NEW` |
+| `--accent-cyan` | `#06B6D4` | Điểm nhấn hành động chính & khung quét QR CCCD |
+| `--text-primary` | `#F8FAFC` | Văn bản chính (độ tương phản cao) |
+| `--text-muted` | `#94A3B8` | Nhãn phụ, thời gian, đơn vị đo |
 
 ---
 
-## 3. Thang Do Typography va Kich thuoc Chu so
+## 3. Breakpoints Responsive & Hệ thống Âm thanh
 
-- **Chi so Trang thai Chinh Buong lai (EAR / PERCLOS):** Font Inter / Roboto Mono, kich thuoc 36px - 48px, font-weight Bold (700), de doc o khoang cach 70cm - 1m tu ghe lai.
-- **Tieu de Bao dong Do:** Kich thuoc 28px - 32px nhap nhay chu ky 0.4s (Danger Strobe).
-- **Bang dieu khien Fleet va Mobile:** Font tieu chuan kich thuoc 12px - 16px, bo cuc the bo goc rounded-xl, badge trang thai voi mau sac tuong ung.
-
----
-
-## 4. He thong Tin hieu Am thanh (Acoustic Cue Hierarchy)
-
-- **Level 0 (Khoi dong):** Tieng Chime em diu 0.5s khi hieu chuan xong, 55 dB (Nhe nhang).
-- **Level 1 (Met moi):** Am Ding-Dong nhac nho hoac Voice: 'Ban met roi!', 68 dB.
-- **Level 2 (Ngu gat):** Coi bao dong Sawtooth coi hu 850Hz - 1150Hz, > 85 dB (Choi tai, khan cap), keo dai lien tuc den khi mo mat.
+- **Responsive Breakpoints (Tailwind):** `sm` (`640px`), `md` (`768px`), `lg` (`1024px`), `xl` (`1280px`).
+- **Acoustic Hierarchy:**
+  - **Level 0 (Calibration Done):** Âm báo nhẹ 0.5s xác nhận hoàn tất hiệu chuẩn 3s.
+  - **Level 1 (`FATIGUED` / `DISTRACTED`):** Giọng nói tiếng Việt nhắc nhở (cooldown 20s).
+  - **Level 2 (`DROWSY`):** Còi hú khẩn cấp liên tục đến khi mắt mở lại $\ge 0.5$s.
