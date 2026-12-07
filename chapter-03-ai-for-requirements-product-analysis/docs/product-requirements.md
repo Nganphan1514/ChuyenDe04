@@ -1,30 +1,45 @@
-# SleepAlert Product Requirements
+# SleepAlert Product Requirements (PRD — Chapter 3 Baseline)
 
 > **Provenance**
 > - **Source prompts:** [P3.1 — Create product requirements](../prompts/create-product-requirements.prompt.md) and [P3.2 — Review product requirements](../prompts/review-product-requirements.prompt.md)
-> - **Artifact status:** `Accepted reviewed sample`
-> - **Human action:** Approved scope, accepted requirement corrections, confirmed offline-first latency boundary.
-> - **Reproduction note:** P3.2 produced findings; only accepted findings are reflected in this baseline.
+> - **Artifact status:** `Accepted & Updated (MVP Locked — 2026-12-07)`
+> - **Human action:** `MEMBER_01` aligned all 14 MVP requirements (`MVP-01` → `MVP-14`) with the locked Phase 0/1 decisions, synchronized with [docs/requirements/PRD.md](../../docs/requirements/PRD.md), and resolved conflicts at Review Gate `P3.2`.
 
-## Goal
+## 1. Product Goal
 
-Provide commercial vehicle drivers with real-time, non-intrusive in-cabin active safety monitoring that detects drowsiness and distraction within 500ms and escalates local acoustic warnings without requiring cloud connectivity.
+Deliver an **Edge-First Active Safety & Fleet Monitoring System** (`SleepAlert`) that detects commercial driver drowsiness and distraction locally in $< 500$ms without cloud dependency, guarantees zero event loss via an offline SQLite Outbox, and provides a 2-role (`ADMIN`, `DRIVER`) FastAPI + PostgreSQL + React Web Responsive fleet platform including **Vietnamese QR CCCD** driver onboarding.
 
-## Functional Requirements
+## 2. Prioritized Functional Requirements (MoSCoW — `MVP-01` → `MVP-14`)
 
-1. **FR-01 (Dynamic Eye Calibration):** Upon vehicle ignition and driver detection, the system must sample eye landmarks for 3.0 seconds to establish an individualized baseline EAR ($EAR_{base}$) and calculate $EAR_{thresh} = 0.75 \times EAR_{base}$.
-2. **FR-02 (Biometric Feature Extraction):** The system must compute EAR, MAR, and Head Pose (Pitch/Yaw) on every video frame at $\ge 25$ FPS under daytime RGB and night IR lighting.
-3. **FR-03 (PERCLOS Metric Calculation):** The system must maintain a sliding history of the last 300 frames and compute PERCLOS ($N_{closed} / 300$) on every frame once $\ge 120$ frames are populated.
-4. **FR-04 (Level 1 Fatigue Pre-warning):** When $0.15 \le \text{PERCLOS} < 0.25$ or when MAR exceeds 0.60 for $\ge 20$ consecutive frames (yawn), the system dispatches a gentle acoustic reminder.
-5. **FR-05 (Level 2 Critical Microsleep Alarm):** When EAR remains below $EAR_{thresh}$ continuously for $\ge 1.5$ seconds or when $\text{PERCLOS} \ge 0.25$, the system immediately triggers a maximum-volume siren alarm until eyes reopen for $\ge 0.5$ seconds.
-6. **FR-06 (Level 3 Head Down & Distraction Warning):** When Pitch angle $< -20^{\circ}$ (head drooping downward toward steering wheel) persists for $\ge 2.0$ seconds, the system sounds a directional alert prompting the driver to look up.
-7. **FR-07 (Location-aware Rest Stop Recommendation):** When consecutive fatigue warnings occur within 15 minutes, the system queries cached/nearby geographic rest-stops and announces the nearest safe stop via Vietnamese speech.
-8. **FR-08 (Event Snapshot & Local Persistence):** Upon every Level 2 critical alarm, the system captures a single-frame violation snapshot, records telemetry (timestamp, EAR, PERCLOS, Pitch, GPS) to local storage, and enqueues it for asynchronous fleet synchronization.
+### Must Have (Core MVP)
+- **`MVP-01` (Dynamic 3s Eye Calibration):** Sample eye landmarks for 3.0s at session start to compute median $EAR_{base}$ and personal threshold $EAR_{thresh} = 0.75 \times EAR_{base}$.
+- **`MVP-02` (Rule-Based Multi-Metric Biometric Analysis):** Compute `EAR`, `MAR`, `PERCLOS` (300-frame sliding window), and `Head Pose` (Pitch/Yaw via `solvePnP`) at $\ge 25$ FPS and classify into 4 states: `AWAKE`, `DISTRACTED`, `FATIGUED`, `DROWSY`.
+- **`MVP-03` (Non-Blocking Multi-Stage Acoustic Alerts):** Asynchronous audio queue (`pygame` + Vietnamese TTS) triggering Level 1 fatigue reminders and Level 2 critical siren within $\le 500$ms without dropping camera FPS.
+- **`MVP-05` (Edge Fail-Safe):** Trigger `FACE_LOST` alert if face landmarks vanish $> 3.0$s and low-light warning when frame brightness $V_{mean} < 30$.
+- **`MVP-06` (Snapshot, SQLite Offline Outbox & Heartbeat):** Capture single-frame violation JPEG, enqueue in local SQLite Outbox with UUID `event_id` (retry + `DEAD_LETTER`), sync idempotently to Backend via `X-Device-Key`, and send device heartbeats every 20s.
+- **`MVP-07` (JWT Auth, Fail-Closed Revocation, 2-Role RBAC & IDOR Guard):** Login, refresh, logout with `bcrypt`, Access (30m) + Refresh (7d) JWT, fail-closed `token_version` & `is_active` validation, strict `ADMIN`/`DRIVER` guards, and server-derived `driver_id` anti-IDOR.
+- **`MVP-08` (Driver Management & Vietnamese QR CCCD Scanner):** Admin CRUD for drivers with atomic `user + driver` transaction, CCCD/license masking in list views, and `POST /api/v1/drivers/parse-cccd-qr` parsing Vietnamese CCCD QR strings (with manual fallback).
+- **`MVP-09` (Vehicles & Conflict-Free Schedules):** Admin CRUD for vehicles (unique license plate, default driver) and schedules with strict interval overlap prevention `[start_time, end_time)` on both `driver_id` and `vehicle_id` (HTTP `409 Conflict`).
+- **`MVP-10` (Alert Lifecycle, Snapshot Guard & SSE Realtime):** Idempotent `POST /api/v1/internal/alerts`, lifecycle transitions `NEW → ACKNOWLEDGED → RESOLVED / FALSE_ALARM` with `audit_logs`, ownership-checked `GET /api/v1/snapshots/{filename}`, and real-time `GET /api/v1/events/stream` SSE push.
+- **`MVP-11` (Camera Device Health Monitoring):** Receive heartbeats (`POST /api/v1/internal/heartbeat`) and classify devices into `ONLINE_HEALTHY`, `ONLINE_DEGRADED`, and `OFFLINE`.
+- **`MVP-13` (Web Admin Fleet Portal — Desktop-first):** Live SSE dashboard, alert lifecycle actions, device health monitor, drivers + browser QR CCCD scanner, vehicles, schedules, and incident handling.
+- **`MVP-14` (Web Driver Portal — Mobile-first Responsive):** Mobile browser portal (`375px+`) for schedules, alert history with authorized snapshots, notifications, incident submission, and self-profile updates.
 
-## Non-Goals & Exclusions
+### Should Have (High-Value MVP)
+- **`MVP-04` (Async Location-Aware Rest-Stop Recommendation):** When repeated fatigue occurs within 15 minutes, query cached/Nominatim nearest rest stop asynchronously and announce via Vietnamese voice (with offline fallback list).
+- **`MVP-12` (Incidents & Manager Notifications):** Drivers submit incidents and admins respond/close them; admins send notifications to drivers with read-receipt tracking.
 
-No automatic emergency braking (AEB), no steering wheel takeover, no continuous cloud video streaming, no multi-passenger detection, and no driver wage/timesheet calculation in this release.
+### Could Have (Post-MVP Candidates)
+- Basic CSV export of monthly alert summaries for fleet safety meetings.
+- Configurable per-vehicle sensitivity presets on Admin UI.
 
-## Acceptance Signals
+### Won't Have (Explicit Exclusions)
+- Face Recognition 128D (`dlib`) / wrong-driver detection.
+- Standalone Mobile App (React Native / Expo).
+- SVM / custom ML model training.
+- Multi-company / multi-branch / 6-role RBAC.
+- Violation appeals, pre-trip safety checklists, PDF report export, vehicle CAN-bus/AEB control, or 24/7 cloud video streaming.
 
-The primary verification loop is: boot camera → calibrate in 3s → normal eye blinking (no alarm) → close eyes for 1.5s (immediate siren triggered in $\le 500$ms) → reopen eyes (siren stops in $\le 500$ms) → event snapshot and telemetry logged locally.
+## 3. Acceptance Signals
+
+End-to-end verification: Admin scans QR CCCD → creates driver → assigns vehicle & non-overlapping schedule → Edge calibrates 3s → driver closes eyes $\ge 1.5$s → local siren fires in $\le 500$ms → snapshot persisted to SQLite Outbox & synced idempotently → Admin receives SSE toast in $< 2$s and resolves alert → Driver views alert & snapshot on mobile browser while blocked (`403`) from viewing other drivers' data.
