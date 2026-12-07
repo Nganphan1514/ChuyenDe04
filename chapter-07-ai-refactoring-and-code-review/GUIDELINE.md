@@ -1,9 +1,15 @@
-# Chapter 7 — AI Refactoring and Code Review
+# Chapter 7 — AI-Assisted Code Review & Refactoring (GUIDELINE)
 
-Member 2 phụ trách review API cảnh báo và các hàm đo EAR, MAR, PERCLOS của SleepAlert. Bắt đầu từ mã nguồn tại commit `e2b8357`.
+> **Project:** SleepAlert (Chuyên đề 4)  
+> **Owners:** `MEMBER_01` (Backend & Edge Core Review/Refactor) & `MEMBER_02` (Frontend React Review/Refactor)
 
-1. Dùng [prompt review](prompts/review-and-refactor.prompt.md) với mã thật và đặc tả Chương 3.
-2. Kiểm chứng phát hiện bằng dòng code, đầu vào tái hiện và hành vi mong đợi. Xem [biên bản review](docs/code-review.md).
-3. Tách trách nhiệm lưu cảnh báo khỏi route và kiểm tra hồi quy. Khi PR Chương 6 sẵn sàng, review riêng phần tích hợp của Member 1.
+## Review Checklist
+1. **Security:** JWT fail-closed validation, IDOR protection, upload size/content validation, path traversal guard, production secret fail-fast.
+2. **Performance & Database:** Eliminate SQL N+1 queries via `joinedload`, proper indexing, non-blocking audio/network on Edge.
+3. **Reliability & Crash Safety:** SQLite WAL mode on Edge Outbox, timezone-safe schedule conflict comparison, siren queue priority.
+4. **Maintainability:** PEP 8, type hints, zero unused imports, single-responsibility modules (no God-files), shared UI components.
 
-Điều kiện bàn giao là các trường hợp API hợp lệ giữ mã phản hồi và dữ liệu như cũ. Giới hạn danh sách nhỏ hơn 1 có hành vi mới được ghi trong tài liệu API.
+## Artifacts
+- [docs/quality/CODE_REVIEW.md](../docs/quality/CODE_REVIEW.md)
+- [docs/quality/REFACTORING_LOG.md](../docs/quality/REFACTORING_LOG.md)
+- [docs/ai-evidence/08-code-review/EVIDENCE_08_CODE_REVIEW.md](../docs/ai-evidence/08-code-review/EVIDENCE_08_CODE_REVIEW.md)
