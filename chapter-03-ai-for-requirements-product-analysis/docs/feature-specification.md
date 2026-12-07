@@ -1,34 +1,36 @@
-# SleepAlert In-Cabin Detection and Safety Alert Feature Specification
+# SleepAlert Feature Specification (Chapter 3 Baseline)
 
 > **Provenance**
 > - **Source prompt:** [P3.3 — Create feature specification](../prompts/create-feature-specification.prompt.md)
-> - **Artifact status:** `Accepted reviewed sample`
-> - **Human action:** Approved calibration, biometric calculation, audio queueing, and fail-safe recovery behavior.
-> - **Reproduction note:** This artifact is finalized after passing the PRD review gate.
+> - **Artifact status:** `Accepted & Updated (MVP Locked — 2026-12-07)`
+> - **Synchronized with:** [docs/requirements/FEATURE_SPECIFICATION.md](../../docs/requirements/FEATURE_SPECIFICATION.md)
 
-## 1. Calibration and Detection Lifecycle
+## 1. Edge AI Calibration, Multi-Metric Detection & Fail-Safe (`MVP-01`, `MVP-02`, `MVP-05`)
+- **Camera Input:** 720p @ 30 FPS via OpenCV + MediaPipe Face Mesh (468 landmarks).
+- **Dynamic Calibration (3.0s):** On startup (or keypress `2`), collects valid EAR samples for 3.0s while driver faces forward; sets $EAR_{base} = \text{median}(\text{EAR})$, $EAR_{thresh} = 0.75 \times EAR_{base}$.
+- **Rule-Based 4-State Classification (No SVM):**
+  - `AWAKE`: Normal operation.
+  - `DISTRACTED`: `pitch < -20°` for $\ge 2.0$s OR `|yaw| > 25°` for $\ge 2.5$s.
+  - `FATIGUED`: `0.15 <= PERCLOS < 0.25` (over 300-frame window, active once $\ge 120$ frames collected) OR `MAR > 0.60` for $\ge 20$ consecutive frames (yawn).
+  - `DROWSY`: `EAR < EAR_thresh` continuously for $\ge 1.5$s OR `PERCLOS >= 0.25`.
+- **Fail-Safe:** `FACE_LOST` chime if no face detected for $> 3.0$s; low-light indicator if mean HSV V-channel $V_{mean} < 30$.
 
-Upon system start, the camera worker opens the driver-facing feed at 720p/30 FPS.
-- **Phase 1 (Face Acquisition):** MediaPipe Face Mesh scans incoming frames. If no face is detected, the status remains `FACE_SEARCHING`.
-- **Phase 2 (Dynamic Calibration):** Once a stable face is detected for 3.0 continuous seconds (`CALIBRATION_DURATION_SECONDS = 3.0`), the system collects all valid EAR samples while the driver looks naturally forward. The median value becomes $EAR_{base}$. The closed-eye threshold is automatically set to $EAR_{thresh} = 0.75 \times EAR_{base}$.
-- **Phase 3 (Active Monitoring):** On every frame, EAR, MAR, and Head Pose (Pitch, Yaw) are extracted. Each frame appends an eye-closed boolean (`EAR < EAR_thresh`) to the `eye_window` sliding buffer (size = 300).
+## 2. Non-Blocking Audio & Async Rest-Stop Service (`MVP-03`, `MVP-04`)
+- `AsyncAudioEngine` uses `queue.Queue` + dedicated worker thread (`pygame` siren + `pyttsx3`/cached Vietnamese audio) so capture loop stays $\ge 25$ FPS and alert latency stays $\le 500$ms.
+- `RestStopService` runs asynchronously when $\ge 2$ fatigue/drowsy warnings occur within 15 minutes, caching coordinates for 10 minutes with an offline static Vietnamese highway rest-stop fallback.
 
-## 2. Alert Escalation & Acoustic Queueing
+## 3. SQLite Offline Outbox, REST Sync & Heartbeat (`MVP-06`, `MVP-11`)
+- Edge **never** connects to PostgreSQL. Every `DROWSY` / `FATIGUED` / `DISTRACTED` event generates a UUID `event_id`, captures an un-annotated JPEG snapshot, and writes a `PENDING` row to local SQLite Outbox.
+- Background sync worker posts multipart `POST /api/v1/internal/alerts` with `X-Device-Key` every 15s (max retries → `DEAD_LETTER`).
+- Heartbeat worker sends `POST /api/v1/internal/heartbeat` every 20s (FPS, camera status, outbox pending count). Backend classifies device health: `ONLINE_HEALTHY` ($\le 60$s, FPS $\ge 20$, pending $< 10$), `ONLINE_DEGRADED` ($\le 60$s, low FPS or backlog), `OFFLINE` ($> 60$s).
 
-Audio output is strictly decoupled from video capture via `AsyncAudioEngine`:
-- **Pre-warning (Level 1):** If `PERCLOS >= 0.15` or `yawn_frames >= 20`, an audio event `("WARNING", message)` is pushed to the worker queue. Cooldown between fatigue warnings is 20 seconds.
-- **Critical Siren (Level 2):** If `drowsy_frames >= 45` (~1.5s at 30 FPS) or `PERCLOS >= 0.25`, an urgent event `("SIREN", None)` is pushed immediately. The siren repeats continuously until eye reopening is confirmed across at least 15 consecutive frames.
-- **Distraction Alert (Level 3):** If `pitch < -20.0` degrees for $> 2.0$ seconds, a voice event prompts the driver to raise their head.
+## 4. Auth, RBAC, IDOR Guard & Vietnamese QR CCCD (`MVP-07`, `MVP-08`)
+- JWT Access (30m) + Refresh (7d), `bcrypt`, fail-closed `token_version` + `is_active` check on every protected request.
+- `POST /api/v1/drivers/parse-cccd-qr` parses `SoCCCD|SoCMND|HoTen|NgaySinh(DDMMYYYY)|GioiTinh|DiaChi|NgayCap`, formats date to `YYYY-MM-DD`, and suggests a normalized ASCII username.
+- Driver creation creates `users` + `drivers` atomically in 1 DB transaction; duplicate username/CCCD returns `409 Conflict`.
 
-## 3. Location-aware Rest Stop Lifecycle
-
-When two Level 1 or Level 2 warnings occur within 15 minutes:
-1. The system invokes `services.location_service.find_nearest_rest_stop()` using cached GPS coordinates.
-2. If a valid stop is found within 50 km, an audio message is synthesized in Vietnamese: `"Gợi ý trạm dừng nghỉ [Tên trạm], cách khoảng [X] km phía trước"`.
-3. If no GPS signal or network is available, the system falls back to a generic reminder: `"Bạn đã lái xe liên tục khi mệt mỏi, vui lòng tấp vào lề an toàn để nghỉ ngơi"`.
-
-## 4. Fail-Safe Recovery and Offline Persistence
-
-- **Face Occlusion / Loss:** If facial landmarks vanish for $> 3.0$ seconds while the vehicle is in motion, a `FACE_LOST` chime sounds, reminding the driver to adjust posture or clear obstructions.
-- **Snapshot Capture:** Every Level 2 trigger captures the un-annotated source frame, encodes it as JPEG into `snapshots/` with the filename `snap_{timestamp}_{vehicle_id}.jpg`, and appends an entry to `logs/detection_log.csv`.
-- **Network Resiliency:** The telemetry payload is placed in a local SQLite dispatch queue. If the vehicle is in a cellular dead zone, events accumulate safely on disk and sync asynchronously once 4G/WiFi is restored.
+## 5. Fleet Scheduling, Alert Lifecycle & Web Portals (`MVP-09`, `MVP-10`, `MVP-12`, `MVP-13`, `MVP-14`)
+- Schedule creation/update rejects overlapping `[start_time, end_time)` for the same `driver_id` or `vehicle_id` with `409 Conflict`.
+- Alert lifecycle: `NEW → ACKNOWLEDGED → RESOLVED` or `NEW → ACKNOWLEDGED → FALSE_ALARM` (or direct `NEW → RESOLVED / FALSE_ALARM` with mandatory note), recorded in `audit_logs`.
+- Real-time SSE (`GET /api/v1/events/stream`) notifies `ADMIN` UI immediately with toast + snapshot preview; `GET /api/v1/snapshots/{filename}` enforces ownership (`ADMIN` or owning `DRIVER`).
+- `DRIVER` uses Mobile-first Web Responsive (`375px+`) with Bottom Navigation and $\ge 44$px touch targets.
