@@ -1,7 +1,7 @@
 """Driver management service with atomic user+driver creation and PII masking."""
 from typing import List
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from backend.app.core.exceptions import ConflictError, NotFoundError
 from backend.app.core.security import hash_password
@@ -44,7 +44,13 @@ def _to_driver_response(driver: Driver, mask_pii: bool = True) -> DriverResponse
 
 
 def list_drivers(db: Session) -> List[DriverResponse]:
-    drivers = db.query(Driver).join(User).order_by(Driver.id.desc()).all()
+    drivers = (
+        db.query(Driver)
+        .options(joinedload(Driver.user))
+        .join(User)
+        .order_by(Driver.id.desc())
+        .all()
+    )
     return [_to_driver_response(d, mask_pii=True) for d in drivers]
 
 

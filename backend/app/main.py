@@ -13,6 +13,7 @@ from backend.app.core.logging import configure_logging
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    settings.validate_production_secrets()
     configure_logging()
 
     app = FastAPI(
