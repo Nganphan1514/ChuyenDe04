@@ -5,19 +5,16 @@ import DriverLayout from "./layouts/DriverLayout";
 import AlertsPage from "./pages/admin/AlertsPage";
 import DashboardPage from "./pages/admin/DashboardPage";
 import DevicesPage from "./pages/admin/DevicesPage";
+import DriversPage from "./pages/admin/DriversPage";
+import IncidentsPage from "./pages/admin/IncidentsPage";
+import SchedulesPage from "./pages/admin/SchedulesPage";
+import VehiclesPage from "./pages/admin/VehiclesPage";
 import DriverAlertsPage from "./pages/driver/DriverAlertsPage";
 import DriverHomePage from "./pages/driver/DriverHomePage";
 import DriverIncidentsPage from "./pages/driver/DriverIncidentsPage";
 import DriverProfilePage from "./pages/driver/DriverProfilePage";
 import DriverSchedulesPage from "./pages/driver/DriverSchedulesPage";
 import LoginPage from "./pages/LoginPage";
-
-const adminSections = [
-  { path: "drivers", title: "Tài xế" },
-  { path: "vehicles", title: "Phương tiện" },
-  { path: "schedules", title: "Lịch chạy" },
-  { path: "incidents", title: "Sự cố" },
-];
 
 function SectionStatus({ title, message }) {
   return (
@@ -39,9 +36,10 @@ export default function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="alerts" element={<AlertsPage />} />
           <Route path="devices" element={<DevicesPage />} />
-          {adminSections.map(({ path, title }) => (
-            <Route key={path} path={path} element={<SectionStatus title={title} message="Tính năng chưa được kết nối." />} />
-          ))}
+          <Route path="drivers" element={<DriversPage />} />
+          <Route path="vehicles" element={<VehiclesPage />} />
+          <Route path="schedules" element={<SchedulesPage />} />
+          <Route path="incidents" element={<IncidentsPage />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute role="DRIVER" />}>
