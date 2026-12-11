@@ -1,11 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
-
-function authHeaders() {
-  const token = localStorage.getItem("access_token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
+import { useAuth } from "../../context/AuthContext";
+import { api, API_BASE } from "../../services/api";
 
 const STATUS_BADGE = {
   NEW: "bg-red-500/20 text-red-400 border border-red-500/40",
@@ -20,11 +16,15 @@ export default function AlertsPage() {
   const [selectedAlert, setSelectedAlert] = useState(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const { accessToken: token } = useAuth();
 
   const fetchAlerts = useCallback(async () => {
-    const query = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
-    const res = await fetch(`${API_BASE}/alerts${query}`, { headers: authHeaders() });
-    if (res.ok) setAlerts(await res.json());
+    try {
+      const { data } = await api.get("/alerts", { params: { status: statusFilter || undefined } });
+      setAlerts(data);
+    } catch {
+      setError("Không thể tải danh sách cảnh báo.");
+    }
   }, [statusFilter]);
 
   useEffect(() => {
@@ -33,23 +33,19 @@ export default function AlertsPage() {
 
   const handleTransition = async (alertId, targetStatus) => {
     setError("");
-    const res = await fetch(`${API_BASE}/alerts/${alertId}/status`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ status: targetStatus, resolution_note: note || undefined }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      setError(err.detail || "Không thể cập nhật trạng thái cảnh báo");
-      return;
+    try {
+      const { data: updated } = await api.patch(`/alerts/${alertId}/status`, {
+        status: targetStatus,
+        resolution_note: note || undefined,
+      });
+      setAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      setSelectedAlert(updated);
+      setNote("");
+    } catch (requestError) {
+      const detail = requestError.response?.data?.detail;
+      setError(typeof detail === "string" ? detail : "Không thể cập nhật trạng thái cảnh báo");
     }
-    const updated = await res.json();
-    setAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-    setSelectedAlert(updated);
-    setNote("");
   };
-
-  const token = localStorage.getItem("access_token") || "";
 
   return (
     <div className="space-y-5 text-slate-100">

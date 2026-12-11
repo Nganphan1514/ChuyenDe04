@@ -1,12 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAlertStream } from "../../hooks/useAlertStream";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
-
-function authHeaders() {
-  const token = localStorage.getItem("access_token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
+import { useAuth } from "../../context/AuthContext";
+import { api, API_BASE } from "../../services/api";
 
 function playAlertBeep() {
   try {
@@ -33,15 +29,15 @@ export default function DashboardPage() {
   const [alerts, setAlerts] = useState([]);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const { accessToken: token } = useAuth();
 
   const loadOverview = useCallback(async () => {
     try {
-      const [alertsRes, devicesRes] = await Promise.all([
-        fetch(`${API_BASE}/alerts`, { headers: authHeaders() }),
-        fetch(`${API_BASE}/devices`, { headers: authHeaders() }),
-      ]);
-      if (alertsRes.ok) setAlerts(await alertsRes.json());
-      if (devicesRes.ok) setDevices(await devicesRes.json());
+      const [alertsResult, devicesResult] = await Promise.allSettled([api.get("/alerts"), api.get("/devices")]);
+      if (alertsResult.status === "fulfilled") setAlerts(alertsResult.value.data);
+      if (devicesResult.status === "fulfilled") setDevices(devicesResult.value.data);
+      setError(alertsResult.status === "rejected" || devicesResult.status === "rejected");
     } finally {
       setLoading(false);
     }
@@ -68,10 +64,10 @@ export default function DashboardPage() {
   const newAlertsCount = alerts.filter((a) => a.status === "NEW").length;
   const healthyDevices = devices.filter((d) => d.health_status === "ONLINE_HEALTHY").length;
   const offlineDevices = devices.filter((d) => d.health_status === "OFFLINE").length;
-  const token = localStorage.getItem("access_token") || "";
 
   return (
     <div className="space-y-6 text-slate-100">
+      {error && <p className="text-red-300" role="alert">Không thể tải đầy đủ dữ liệu tổng quan.</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Trung tâm Điều hành Đội xe (Live SSE)</h1>

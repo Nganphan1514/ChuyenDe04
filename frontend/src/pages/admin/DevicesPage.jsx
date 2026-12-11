@@ -1,11 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
-
-function authHeaders() {
-  const token = localStorage.getItem("access_token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
+import { api } from "../../services/api";
 
 const HEALTH_STYLE = {
   ONLINE_HEALTHY: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40",
@@ -16,11 +11,15 @@ const HEALTH_STYLE = {
 export default function DevicesPage() {
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   const loadDevices = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/devices`, { headers: authHeaders() });
-      if (res.ok) setDevices(await res.json());
+      const { data } = await api.get("/devices");
+      setDevices(data);
+      setError(false);
+    } catch {
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -34,6 +33,7 @@ export default function DevicesPage() {
 
   return (
     <div className="space-y-5 text-slate-100">
+      {error && <p className="text-red-300" role="alert">Không thể tải danh sách thiết bị.</p>}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Sức khỏe Thiết bị Camera (Edge Heartbeat)</h1>

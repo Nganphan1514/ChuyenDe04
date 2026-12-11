@@ -2,12 +2,13 @@ import {
   BellRing, CalendarDays, Camera, LayoutDashboard, Shield, Siren, Truck, UsersRound,
 } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
+import LogoutButton from "../components/LogoutButton";
 
 const sections = [
   {
     label: "Giám sát",
     links: [
-      { to: "/admin", label: "Tổng quan", icon: LayoutDashboard, end: true },
+      { to: "/admin/dashboard", label: "Tổng quan", icon: LayoutDashboard, end: true },
       { to: "/admin/alerts", label: "Cảnh báo", icon: BellRing },
       { to: "/admin/devices", label: "Thiết bị", icon: Camera },
     ],
@@ -28,7 +29,7 @@ export default function AdminLayout() {
     <div className="admin-shell">
       <a className="skip-link" href="#admin-content">Đến nội dung</a>
       <aside className="admin-sidebar">
-        <Link className="portal-brand" to="/admin" aria-label="SleepAlert, tổng quan quản lý">
+        <Link className="portal-brand" to="/admin/dashboard" aria-label="SleepAlert, tổng quan quản lý">
           <span className="brand-icon"><Shield size={21} aria-hidden="true" /></span>
           <span><strong>SleepAlert</strong><small>Quản lý đội xe</small></span>
         </Link>
@@ -49,7 +50,7 @@ export default function AdminLayout() {
             </div>
           ))}
         </nav>
-        <Link className="portal-switch" to="/driver">Xem giao diện tài xế</Link>
+        <LogoutButton />
       </aside>
       <main className="admin-content" id="admin-content">
         <Outlet />
