@@ -1,8 +1,9 @@
 import { Bell, CalendarDays, House, Shield, Siren, UserRound } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
+import LogoutButton from "../components/LogoutButton";
 
 const links = [
-  { to: "/driver", label: "Trang chủ", icon: House, end: true },
+  { to: "/driver/home", label: "Trang chủ", icon: House, end: true },
   { to: "/driver/schedules", label: "Lịch chạy", icon: CalendarDays },
   { to: "/driver/alerts", label: "Cảnh báo", icon: Bell },
   { to: "/driver/incidents", label: "Sự cố", icon: Siren },
@@ -14,11 +15,11 @@ export default function DriverLayout() {
     <div className="driver-shell">
       <a className="skip-link" href="#driver-content">Đến nội dung</a>
       <header className="driver-header">
-        <Link className="portal-brand" to="/driver" aria-label="SleepAlert, trang chủ tài xế">
+        <Link className="portal-brand" to="/driver/home" aria-label="SleepAlert, trang chủ tài xế">
           <span className="brand-icon"><Shield size={21} aria-hidden="true" /></span>
           <span><strong>SleepAlert</strong><small>Cổng tài xế</small></span>
         </Link>
-        <Link className="portal-switch" to="/admin">Giao diện quản lý</Link>
+        <LogoutButton />
       </header>
       <main className="driver-content" id="driver-content">
         <Outlet />

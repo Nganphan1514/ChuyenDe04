@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
+import { useAuth } from "../context/AuthContext";
+import { api, API_BASE } from "../services/api";
 
 /**
  * Subscribe to Backend SSE /api/v1/events/stream for real-time Admin alerts.
@@ -9,15 +10,15 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api
 export function useAlertStream({ onAlertCreated, onAlertUpdated } = {}) {
   const [connected, setConnected] = useState(false);
   const [latestAlert, setLatestAlert] = useState(null);
+  const { accessToken } = useAuth();
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-    if (!token) {
+    if (!accessToken) {
       setConnected(false);
       return undefined;
     }
 
-    const url = `${API_BASE}/events/stream?token=${encodeURIComponent(token)}`;
+    const url = `${API_BASE}/events/stream?token=${encodeURIComponent(accessToken)}`;
     const eventSource = new EventSource(url);
 
     eventSource.addEventListener("connected", () => {
@@ -45,13 +46,17 @@ export function useAlertStream({ onAlertCreated, onAlertUpdated } = {}) {
 
     eventSource.onerror = () => {
       setConnected(false);
+      if (eventSource.readyState === EventSource.CLOSED) {
+        // EventSource cannot retry an HTTP 401 with a new token on its own.
+        api.get("/auth/me").catch(() => {});
+      }
     };
 
     return () => {
       eventSource.close();
       setConnected(false);
     };
-  }, [onAlertCreated, onAlertUpdated]);
+  }, [accessToken, onAlertCreated, onAlertUpdated]);
 
   return { connected, latestAlert, dismissLatestAlert: () => setLatestAlert(null) };
 }
