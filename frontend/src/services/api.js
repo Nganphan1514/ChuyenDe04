@@ -87,6 +87,13 @@ export async function login(credentials) {
   return data.user;
 }
 
+export async function changePassword(payload) {
+  const id = session?.id;
+  const { data } = await api.post("/auth/change-password", payload, { sessionId: id });
+  if (session?.id === id) saveSession(data, id);
+  return data.user;
+}
+
 export async function logout() {
   const id = session?.id;
   if (!id) return;

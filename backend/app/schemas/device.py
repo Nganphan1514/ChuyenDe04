@@ -19,6 +19,10 @@ class DeviceCreateRequest(BaseModel):
     vehicle_id: Optional[int] = None
 
 
+class DeviceUpdateRequest(BaseModel):
+    vehicle_id: Optional[int] = None
+
+
 class DeviceResponse(BaseModel):
     id: int
     device_code: str

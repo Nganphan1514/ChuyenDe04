@@ -10,11 +10,20 @@ from backend.app.models.user import User
 from backend.app.schemas.notification import NotificationCreateRequest, NotificationResponse
 from backend.app.services.fleet_service import (
     create_notification,
+    list_all_notifications,
     list_my_notifications,
     mark_notification_read,
 )
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
+
+
+@router.get("", response_model=List[NotificationResponse])
+def get_all_notifications(
+    _: User = Depends(require_role("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    return list_all_notifications(db)
 
 
 @router.post("", response_model=NotificationResponse, status_code=status.HTTP_201_CREATED)

@@ -7,6 +7,7 @@ import DashboardPage from "./pages/admin/DashboardPage";
 import DevicesPage from "./pages/admin/DevicesPage";
 import DriversPage from "./pages/admin/DriversPage";
 import IncidentsPage from "./pages/admin/IncidentsPage";
+import NotificationsPage from "./pages/admin/NotificationsPage";
 import SchedulesPage from "./pages/admin/SchedulesPage";
 import VehiclesPage from "./pages/admin/VehiclesPage";
 import DriverAlertsPage from "./pages/driver/DriverAlertsPage";
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="vehicles" element={<VehiclesPage />} />
           <Route path="schedules" element={<SchedulesPage />} />
           <Route path="incidents" element={<IncidentsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute role="DRIVER" />}>

@@ -1,4 +1,9 @@
-"""Authentication business logic (login, refresh, logout with fail-closed revocation)."""
+"""Authentication business logic (login, refresh, logout, change-password, rate limiting)."""
+from collections import defaultdict, deque
+import threading
+import time
+from typing import Deque, Dict
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -6,10 +11,55 @@ from backend.app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    hash_password,
     verify_password,
 )
 from backend.app.models.user import Driver, User
 from backend.app.schemas.auth import RefreshResponse, TokenResponse, UserSummary
+
+
+class LoginRateLimiter:
+    """In-memory sliding-window rate limiter protecting /auth/login against brute-force."""
+
+    def __init__(self, max_failures: int = 10, window_seconds: float = 60.0) -> None:
+        self.max_failures = max_failures
+        self.window_seconds = window_seconds
+        self._failures: Dict[str, Deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def _prune(self, bucket: Deque[float], now: float) -> None:
+        cutoff = now - self.window_seconds
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+
+    def check(self, key: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._failures[key]
+            self._prune(bucket, now)
+            if len(bucket) >= self.max_failures:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Too many failed login attempts. Please try again in 1 minute.",
+                )
+
+    def record_failure(self, key: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._failures[key]
+            self._prune(bucket, now)
+            bucket.append(now)
+
+    def clear(self, key: str) -> None:
+        with self._lock:
+            self._failures.pop(key, None)
+
+    def reset_all(self) -> None:
+        with self._lock:
+            self._failures.clear()
+
+
+login_rate_limiter = LoginRateLimiter()
 
 
 def build_user_summary(user: User, db: Session) -> UserSummary:
@@ -28,19 +78,28 @@ def build_user_summary(user: User, db: Session) -> UserSummary:
     )
 
 
-def authenticate_user(username: str, password: str, db: Session) -> TokenResponse:
-    user = db.query(User).filter(User.username == username.strip()).first()
+def authenticate_user(
+    username: str, password: str, db: Session, client_ip: str = "unknown"
+) -> TokenResponse:
+    clean_username = username.strip()
+    rate_key = f"{client_ip}:{clean_username.lower()}"
+    login_rate_limiter.check(rate_key)
+
+    user = db.query(User).filter(User.username == clean_username).first()
     if user is None or not verify_password(password, user.password_hash):
+        login_rate_limiter.record_failure(rate_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
         )
     if not user.is_active:
+        login_rate_limiter.record_failure(rate_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account is deactivated",
         )
 
+    login_rate_limiter.clear(rate_key)
     access_token = create_access_token(user.id, user.role, user.token_version)
     refresh_token = create_refresh_token(user.id, user.token_version)
     return TokenResponse(
@@ -81,3 +140,29 @@ def revoke_user_tokens(user: User, db: Session) -> None:
     user.token_version += 1
     db.add(user)
     db.commit()
+
+
+def change_user_password(
+    user: User, current_password: str, new_password: str, db: Session
+) -> TokenResponse:
+    """Verify current password, update bcrypt hash, rotate token_version, and issue fresh tokens."""
+    if not verify_password(current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+    if current_password == new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from current password",
+        )
+    user.password_hash = hash_password(new_password)
+    user.token_version += 1
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role, user.token_version),
+        refresh_token=create_refresh_token(user.id, user.token_version),
+        user=build_user_summary(user, db),
+    )

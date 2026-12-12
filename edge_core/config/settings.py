@@ -1,6 +1,14 @@
 """Edge Vision Unit configuration loaded from environment variables (zero DB dependencies)."""
 from dataclasses import dataclass
 import os
+from typing import Union
+
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:
+    pass
 
 
 def _env_float(name: str, default: float) -> float:
@@ -17,10 +25,19 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_camera_source() -> Union[int, str]:
+    raw = os.getenv("EDGE_CAMERA_SOURCE") or os.getenv("EDGE_CAMERA_INDEX", "0")
+    raw = raw.strip()
+    if raw.isdigit():
+        return int(raw)
+    return raw
+
+
 @dataclass
 class SystemSettings:
-    # Camera settings
+    # Camera settings (supports integer webcam index OR rtsp:// stream URL)
     CAMERA_INDEX: int = _env_int("EDGE_CAMERA_INDEX", 0)
+    CAMERA_SOURCE: Union[int, str] = _env_camera_source()
     FRAME_WIDTH: int = _env_int("EDGE_FRAME_WIDTH", 1280)
     FRAME_HEIGHT: int = _env_int("EDGE_FRAME_HEIGHT", 720)
     FPS_TARGET: int = _env_int("EDGE_FPS_TARGET", 30)

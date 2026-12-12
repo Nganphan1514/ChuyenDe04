@@ -285,7 +285,10 @@ def create_incident(driver: Driver, payload: IncidentCreateRequest, db: Session)
 
 
 def list_incidents_for_user(user: User, db: Session) -> List[IncidentResponse]:
-    q = db.query(Incident)
+    q = db.query(Incident).options(
+        joinedload(Incident.driver).joinedload(Driver.user),
+        joinedload(Incident.vehicle),
+    )
     if user.role == "DRIVER":
         driver = db.query(Driver).filter(Driver.user_id == user.id).first()
         if driver is None:
@@ -346,6 +349,11 @@ def list_my_notifications(user: User, db: Session) -> List[NotificationResponse]
         .order_by(Notification.created_at.desc())
         .all()
     )
+    return [_to_notification_response(n) for n in items]
+
+
+def list_all_notifications(db: Session) -> List[NotificationResponse]:
+    items = db.query(Notification).order_by(Notification.created_at.desc()).all()
     return [_to_notification_response(n) for n in items]
 
 

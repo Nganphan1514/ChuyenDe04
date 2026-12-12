@@ -1,5 +1,12 @@
-# P7.1 — Review và refactor API cảnh báo
+# P7.1 & P7.2 — AI Code Review & Refactoring cho SleepAlert (Clean Modular Monolith)
 
-Đọc `backend/app.py`, `edge_core/detection/metrics.py` và đặc tả Chương 3. Với mỗi phát hiện, ghi vị trí, đầu vào tái hiện, tác động, mức ưu tiên và một cách kiểm chứng. Phân biệt lỗi có thể tái hiện với phần chức năng đang ở mức thiết kế.
+## Phạm vi Rà soát
+Đọc toàn bộ `backend/app/`, `edge_core/` và `frontend/src/` đối chiếu với `docs/architecture/SECURITY_DESIGN.md` và `docs/requirements/PRD.md`.
 
-Đề xuất thay đổi nhỏ để route gọi một lớp lưu sự kiện. Giữ cấu trúc phản hồi, ID theo thứ tự thêm và kết quả của giới hạn dương. Phân tích riêng hành vi của `limit=0` và `limit=-1`, sau đó đề xuất một test hồi quy.
+## Checklist Bắt buộc
+1. **Bảo mật:** Kiểm tra JWT fail-closed, `JWT_SECRET_KEY` production guard, chống brute-force `/auth/login`, chống IDOR ở `/snapshots/{filename}` và `/me`, kiểm tra dung lượng (5 MB) & magic bytes JPEG/PNG khi upload snapshot.
+2. **Đồng thời & Độ tin cậy:** Kiểm tra thread-safety của `SSEManager.publish_sync()` khi gọi từ sync worker threadpool; kiểm tra chế độ `WAL` của SQLite Offline Outbox; kiểm tra khởi tạo `pyttsx3` trong worker thread trên Windows.
+3. **Hiệu năng & Chất lượng mã:** Phát hiện truy vấn SQL N+1 (`joinedload` cho Alerts, Devices, Incidents), bảng schema chưa có endpoint (`driving_sessions`), và tái cấu trúc component/hook dùng chung trên React (`DataTable`, `Modal`, `StatusBadge`, `useResource`).
+
+## Định dạng Đầu ra
+Với mỗi phát hiện (`CR-01` → `CR-N`), ghi rõ: mức độ (`High/Medium/Low`), đường dẫn file/dòng, tác động thực tế, phương án sửa tối thiểu không phá vỡ API đang chạy, và cách kiểm chứng hồi quy.

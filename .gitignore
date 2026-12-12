@@ -41,6 +41,7 @@ env/
 *.pkl
 *.yml
 !docker-compose.yml
+!.github/workflows/*.yml
 *.h5
 *.tflite
 *.onnx

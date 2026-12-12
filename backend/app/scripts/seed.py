@@ -2,6 +2,10 @@
 from datetime import date
 import os
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from backend.app.core.database import Base, SessionLocal, engine
 from backend.app.core.security import hash_device_key, hash_password
 from backend.app.models.fleet import CameraDevice, Vehicle

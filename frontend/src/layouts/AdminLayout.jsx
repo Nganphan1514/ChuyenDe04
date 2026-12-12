@@ -1,5 +1,5 @@
 import {
-  BellRing, CalendarDays, Camera, LayoutDashboard, Shield, Siren, Truck, UsersRound,
+  BellRing, CalendarDays, Camera, LayoutDashboard, Megaphone, Shield, Siren, Truck, UsersRound,
 } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import LogoutButton from "../components/LogoutButton";
@@ -20,6 +20,7 @@ const sections = [
       { to: "/admin/vehicles", label: "Phương tiện", icon: Truck },
       { to: "/admin/schedules", label: "Lịch chạy", icon: CalendarDays },
       { to: "/admin/incidents", label: "Sự cố", icon: Siren },
+      { to: "/admin/notifications", label: "Thông báo", icon: Megaphone },
     ],
   },
 ];

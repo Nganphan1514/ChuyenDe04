@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Tài liệu tham chiếu lịch sử (Baseline cũ).** Tài liệu PRD chính thức hiện hành cho bản MVP `v1.0.0` xem tại [docs/requirements/PRD.md](../requirements/PRD.md).
+
 # TÀI LIỆU YÊU CẦU SẢN PHẨM (PRODUCT REQUIREMENTS DOCUMENT - PRD)
 
 ## DỰ ÁN: SLEEPALERT
