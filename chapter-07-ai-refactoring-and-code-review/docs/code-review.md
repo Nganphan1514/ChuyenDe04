@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Tài liệu lưu trữ giai đoạn Baseline (Prototype cũ).** Phiên bản chính thức cho hệ thống `v1.0.0` xem tại [docs/quality/CODE_REVIEW.md](../../docs/quality/CODE_REVIEW.md) và [docs/quality/REFACTORING_LOG.md](../../docs/quality/REFACTORING_LOG.md).
+
 # Biên bản review mã SleepAlert
 
 Đối chiếu API và mô-đun đo chỉ số với commit `e2b8357` và [đặc tả Chương 3](../../chapter-03-ai-for-requirements-product-analysis/docs/feature-specification.md).

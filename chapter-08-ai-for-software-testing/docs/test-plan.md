@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Tài liệu lưu trữ giai đoạn Baseline (Prototype cũ).** Phiên bản chính thức cho hệ thống `v1.0.0` xem tại [docs/testing/TEST_PLAN.md](../../docs/testing/TEST_PLAN.md) và [docs/testing/TEST_REPORT.md](../../docs/testing/TEST_REPORT.md).
+
 # Ma trận kiểm thử SleepAlert
 
 | Ca kiểm thử | Đầu vào và kết quả mong đợi | Kết quả tại lần cập nhật này |
