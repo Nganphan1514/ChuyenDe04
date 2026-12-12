@@ -1,3 +1,3 @@
-from .voice_engine import audio_engine
+from .voice_engine import AsyncAudioEngine
 
-__all__ = ["audio_engine"]
+__all__ = ["AsyncAudioEngine"]

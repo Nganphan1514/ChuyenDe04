@@ -1,47 +1,49 @@
+"""Send one synthetic alert to a seeded demo backend and verify idempotency."""
+
 import argparse
-import json
-from urllib.error import URLError
-from urllib.request import Request, urlopen
+import os
 from uuid import uuid4
 
-from edge_core.detection import calculate_ear, calculate_perclos
+import requests
 
 
-def run_demo(base_url: str) -> str:
-    endpoint = f"{base_url.rstrip('/')}/api/v1/alerts"
-    eye = [(0, 0), (1, 0.28), (3, 0.28), (4, 0), (3, -0.28), (1, -0.28)]
-    event = {
-        "vehicle_id": f"DEMO-{uuid4().hex[:12]}",
-        "event_type": "DROWSINESS_CRITICAL",
-        "ear_value": calculate_ear(eye),
-        "perclos_value": calculate_perclos([True] * 75 + [False] * 225),
-        "pitch_angle": -24.5,
+def run_demo(base_url: str, device_code: str, device_key: str) -> str:
+    endpoint = f"{base_url.rstrip('/')}/api/v1/internal/alerts"
+    event_id = str(uuid4())
+    data = {
+        "event_id": event_id,
+        "alert_type": "DROWSY",
+        "severity": "CRITICAL",
+        "ear_value": 0.13,
+        "perclos_value": 0.35,
     }
-    request = Request(
-        endpoint,
-        data=json.dumps(event).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urlopen(request, timeout=5) as response:
-        if response.status != 201:
-            raise RuntimeError(f"Expected HTTP 201, received {response.status}")
-        created = json.load(response)
+    headers = {"X-Device-Code": device_code, "X-Device-Key": device_key}
+    first_response = requests.post(endpoint, data=data, headers=headers, timeout=5)
+    first_response.raise_for_status()
+    first = first_response.json()
+    retry_response = requests.post(endpoint, data=data, headers=headers, timeout=5)
+    retry_response.raise_for_status()
+    retry = retry_response.json()
 
-    with urlopen(endpoint, timeout=5) as response:
-        alerts = json.load(response)
-
-    saved = next((alert for alert in alerts if alert["vehicle_id"] == event["vehicle_id"]), None)
-    if saved is None or any(saved.get(key) != value for key, value in event.items()):
-        raise RuntimeError(f"Could not read back the alert for {event['vehicle_id']}")
-    return f"POST 201 and GET verified {created['event_id']} for {event['vehicle_id']}"
+    alert = first.get("alert") or {}
+    replayed_alert = retry.get("alert") or {}
+    if (
+        first_response.status_code != 201 or first.get("idempotent_hit") is not False
+        or alert.get("event_id") != event_id or alert.get("id") is None
+        or retry_response.status_code != 200 or retry.get("idempotent_hit") is not True
+        or replayed_alert.get("id") != alert["id"]
+    ):
+        raise RuntimeError(f"Unexpected ingest/retry result (HTTP {first_response.status_code}/{retry_response.status_code})")
+    return f"Simulated alert {event_id}: HTTP 201 created, HTTP 200 on retry, one alert ID"
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Send one simulated SleepAlert event and read it back.")
-    parser.add_argument("--base-url", default="http://127.0.0.1:8000")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-url", default="http://127.0.0.1:8000", help="Demo backend root URL, without /api/v1")
+    parser.add_argument("--device-code", default=os.environ.get("EDGE_DEVICE_CODE", "CAM-01"))
     args = parser.parse_args()
+    key = os.environ.get("EDGE_DEVICE_KEY", "sa_dev_demo_key_cam01")
     try:
-        print(run_demo(args.base_url))
-    except (URLError, RuntimeError) as error:
+        print(run_demo(args.base_url, args.device_code, key))
+    except (requests.RequestException, RuntimeError) as error:
         parser.exit(1, f"Demo failed: {error}\n")

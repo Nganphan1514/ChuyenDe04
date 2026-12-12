@@ -1,5 +1,7 @@
 # Hướng dẫn chạy và bàn giao SleepAlert
 
+> Tài liệu lưu lại hợp đồng API của bản prototype. Kịch bản chạy với API hiện hành nằm ở [kịch bản demo Ngày 6](../../docs/report/DEMO_SCRIPT.md).
+
 Hướng dẫn này chạy API FastAPI, test các hàm đo của Edge và gửi một cảnh báo mô phỏng qua HTTP. API lưu sự kiện trong bộ nhớ của tiến trình. Script dùng điểm mốc và lịch sử nhắm mắt tổng hợp. Camera, bộ phân loại trạng thái thực tế, còi trên thiết bị và đồng bộ ngoại tuyến nằm ngoài kịch bản này.
 
 ## Cài và chạy
