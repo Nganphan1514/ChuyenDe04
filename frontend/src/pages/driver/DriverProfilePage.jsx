@@ -1,7 +1,7 @@
 import ResourceStatus from "../../components/ResourceStatus";
 import { useResource } from "../../hooks/useResource";
 import { useState } from "react";
-import { api } from "../../services/api";
+import { api, changePassword } from "../../services/api";
 import { card, DriverPage, field, primaryButton } from "./driverShared";
 
 function ProfileForm({ profile, onSave }) {
@@ -46,6 +46,58 @@ function ProfileForm({ profile, onSave }) {
   );
 }
 
+function ChangePasswordForm() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting) return;
+    setFeedback(null);
+    setSubmitting(true);
+    try {
+      await changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setFeedback({ type: "ok", text: "Đổi mật khẩu thành công. Các phiên đăng nhập cũ đã bị thu hồi." });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err.response?.data?.detail || "Không thể đổi mật khẩu. Kiểm tra lại mật khẩu hiện tại.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form className={`${card} space-y-4`} onSubmit={submit}>
+      <h2 className="text-lg font-semibold">Đổi mật khẩu</h2>
+      <label className="block text-sm">
+        Mật khẩu hiện tại
+        <input className={field} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required minLength={4} disabled={submitting} />
+      </label>
+      <label className="block text-sm">
+        Mật khẩu mới (tối thiểu 8 ký tự)
+        <input className={field} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} disabled={submitting} />
+      </label>
+      {feedback && (
+        <p className={`text-sm ${feedback.type === "ok" ? "text-emerald-300" : "text-red-300"}`} role="status">
+          {feedback.text}
+        </p>
+      )}
+      <button className={primaryButton} type="submit" disabled={submitting}>
+        {submitting ? "Đang cập nhật…" : "Cập nhật mật khẩu"}
+      </button>
+    </form>
+  );
+}
+
 export default function DriverProfilePage() {
   const profile = useResource("/drivers/me");
   return (
@@ -58,6 +110,7 @@ export default function DriverProfilePage() {
             <p className="mt-1 text-sm text-muted">Tài khoản {profile.data.username}</p>
           </section>
           <ProfileForm profile={profile.data} onSave={(updated) => profile.setData(() => updated)} />
+          <ChangePasswordForm />
         </>
       )}
     </DriverPage>

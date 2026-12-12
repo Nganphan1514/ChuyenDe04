@@ -1,10 +1,12 @@
 """Non-blocking AsyncAudioEngine using queue.Queue + daemon worker thread.
 
 Guarantees <= 500ms local alarm dispatch without dropping camera capture FPS.
-Supports pygame siren tone (synthesized PCM beep if no wav file) and pyttsx3 Vietnamese TTS,
-with safe fallback to stdout/winsound when running headless or in unit tests.
+Supports pygame siren tone (synthesized PCM beep), cached gTTS Vietnamese MP3 playback,
+and worker-thread-local pyttsx3 fallback (avoiding Windows COM SAPI5 cross-thread hangs).
 """
+import hashlib
 import math
+from pathlib import Path
 import queue
 import struct
 import threading
@@ -13,26 +15,34 @@ from typing import Optional
 
 
 class AsyncAudioEngine:
-    def __init__(self, siren_cooldown: float = 1.0, warning_cooldown: float = 20.0, enable_hardware: bool = True) -> None:
+    def __init__(
+        self,
+        siren_cooldown: float = 1.0,
+        warning_cooldown: float = 20.0,
+        enable_hardware: bool = True,
+        audio_cache_dir: str = "assets/audio",
+    ) -> None:
         self._queue: queue.Queue = queue.Queue(maxsize=16)
         self._running: bool = True
         self._siren_cooldown = siren_cooldown
         self._warning_cooldown = warning_cooldown
         self._enable_hardware = enable_hardware
+        self._audio_cache_dir = Path(audio_cache_dir)
         self._last_siren_time: float = 0.0
         self._last_warning_time: float = 0.0
         self._pygame_ready: bool = False
         self._tts_engine = None
+        self._tts_initialized: bool = False
 
         if self._enable_hardware:
-            self._init_audio_backends()
+            self._init_pygame()
 
         self._worker_thread = threading.Thread(
             target=self._process_audio_queue, name="SleepAlertAudioWorker", daemon=True
         )
         self._worker_thread.start()
 
-    def _init_audio_backends(self) -> None:
+    def _init_pygame(self) -> None:
         try:
             import pygame
 
@@ -42,6 +52,11 @@ class AsyncAudioEngine:
         except Exception:
             self._pygame_ready = False
 
+    def _ensure_worker_tts(self) -> None:
+        """Initialize pyttsx3 strictly inside the worker thread for Windows SAPI5 safety."""
+        if self._tts_initialized or not self._enable_hardware:
+            return
+        self._tts_initialized = True
         try:
             import pyttsx3
 
@@ -49,6 +64,29 @@ class AsyncAudioEngine:
             self._tts_engine.setProperty("rate", 165)
         except Exception:
             self._tts_engine = None
+
+    def _play_cached_gtts_mp3(self, message: str) -> bool:
+        """Generate once via gTTS, cache by MD5 in assets/audio/, and play offline via pygame."""
+        if not self._enable_hardware or not self._pygame_ready:
+            return False
+        try:
+            self._audio_cache_dir.mkdir(parents=True, exist_ok=True)
+            digest = hashlib.md5(message.encode("utf-8")).hexdigest()[:12]
+            mp3_path = self._audio_cache_dir / f"vi_{digest}.mp3"
+            if not mp3_path.is_file():
+                from gtts import gTTS
+
+                gTTS(text=message, lang="vi").save(str(mp3_path))
+
+            import pygame
+
+            if pygame.mixer.music.get_busy():
+                pygame.mixer.music.stop()
+            pygame.mixer.music.load(str(mp3_path))
+            pygame.mixer.music.play()
+            return True
+        except Exception:
+            return False
 
     def _play_siren_tone(self) -> None:
         if self._pygame_ready:
@@ -71,6 +109,9 @@ class AsyncAudioEngine:
         print("[AUDIO CRITICAL] KICH HOAT COI BAO DONG NGU GAT!")
 
     def _speak_vietnamese(self, message: str) -> None:
+        if self._play_cached_gtts_mp3(message):
+            return
+        self._ensure_worker_tts()
         if self._tts_engine is not None:
             try:
                 self._tts_engine.say(message)

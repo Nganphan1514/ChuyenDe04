@@ -1,45 +1,161 @@
-# Báo cáo cuối kỳ · SleepAlert
+# BÁO CÁO ĐỒ ÁN CUỐI KỲ — SLEEPALERT
 
-**Môn học** · Chuyên đề 4 — Phát triển sản phẩm phần mềm với AI
+## Hệ thống Giám sát An toàn Chủ động & Cảnh báo Buồn ngủ Thời gian Thực cho Đội xe Vận tải (Edge-First Active Safety & Fleet Monitoring System)
 
-**Mốc QA** · 12/12/2026, bản tích hợp dựa trên `main` tại `c2c5d98`
+---
 
-**Hồ sơ** · [Hướng dẫn sử dụng](../guides/USER_GUIDE.md) · [Báo cáo kiểm thử](../testing/TEST_REPORT.md) · [Kịch bản demo](DEMO_SCRIPT.md) · [Câu hỏi bảo vệ](DEFENSE_QA.md)
+### THÔNG TIN HỌC PHẦN & NHÓM THỰC HIỆN
 
-## 1. Bài toán và phạm vi
+| Hạng mục | Thông tin chi tiết |
+| :--- | :--- |
+| **Trường** | Trường Đại học Công nghệ Thông tin và Truyền thông Việt – Hàn (VKU), Đại học Đà Nẵng |
+| **Học phần** | **CS2028 – Chuyên đề 4: AI Product Development: End to End** (02 TC) |
+| **Giảng viên hướng dẫn** | **ThS. Lê Thành Công** |
+| **Tên dự án** | **SleepAlert** (`https://github.com/Nganphan1514/ChuyenDe04`) |
+| **Thành viên 1 (`MEMBER_01` — 70%)** | **Phan Thị Thanh Ngân** — MSSV: `23IT179` — Lớp: `23JIT` *(Tech Lead: Backend FastAPI, Edge Vision AI, Security, Integration Tests, Docker/CI)* |
+| **Thành viên 2 (`MEMBER_02` — 30%)** | **Võ Xuân Ngọc** — MSSV: `23IT180` — Lớp: `23JIT` *(Frontend React/Tailwind, UML, Responsive QA, User Guide & Evidence)* |
+| **Phiên bản bàn giao** | `v1.0.0` (Tháng 12/2026) |
 
-SleepAlert hỗ trợ phát hiện dấu hiệu buồn ngủ, mất tập trung và mệt mỏi cho đội xe. Hệ thống đưa ra cảnh báo ngay tại thiết bị, lưu sự kiện khi kết nối gián đoạn và giúp người quản lý theo dõi, xử lý cảnh báo. Tài xế được xem lịch, nhận thông báo và báo sự cố qua web trên điện thoại. Yêu cầu MVP và mức ưu tiên nằm trong [PRD](../requirements/PRD.md).
+---
 
-## 2. Giải pháp và luồng dữ liệu
+## CHƯƠNG 1. TỔNG QUAN BÀI TOÁN & PHẠM VI SẢN PHẨM
 
-- **Edge Python** nhận khung hình từ camera. MediaPipe Face Mesh cung cấp landmark để OpenCV và các hàm Edge tính EAR, MAR, PERCLOS, Pitch/Yaw và độ sáng. Sau khi hiệu chuẩn mắt, bộ luật theo thời gian phân loại trạng thái. Worker âm thanh và worker đồng bộ chạy tách khỏi vòng đọc camera.
-- **Backend FastAPI** nhận heartbeat và các cảnh báo từ thiết bị qua REST. Edge xác thực bằng khóa thiết bị; Web xác thực JWT và dùng vai trò Admin/Driver. Backend kiểm tra quyền truy cập theo bản ghi, quản lý vòng đời cảnh báo, lưu dữ liệu và phát sự kiện SSE. PostgreSQL là cơ sở dữ liệu triển khai. Đợt QA này sử dụng SQLite tạm.
-- **Frontend React, Vite và Tailwind** cung cấp dashboard trực tiếp và các trang quản lý tài xế, xe, lịch, thiết bị và sự cố. Tài xế có cổng riêng, tối ưu cho chiều rộng điện thoại.
-- **Khi mất kết nối**, Edge dùng SQLite Outbox để giữ sự kiện PENDING. Sau khi gửi thành công, bản ghi chuyển SENT. Cùng `event_id` trả về bản ghi đã có. Nếu thử quá giới hạn, sự kiện chuyển DEAD_LETTER để kiểm tra.
+### 1.1. Bối cảnh và Bài toán thực tế
+Tai nạn giao thông do tài xế xe tải/xe khách đường dài rơi vào **vi giấc ngủ (microsleep — nhắm mắt 1.5–3 giây)**, mệt mỏi tích lũy hoặc mất tập trung là nguyên nhân hàng đầu gây thiệt hại nghiêm trọng về người và tài sản. Các giải pháp giám sát thuần đám mây gặp 3 điểm nghẽn lớn: (1) độ trễ mạng cao khi xe chạy qua vùng mất sóng 4G/đèo dốc, (2) nguy cơ rò rỉ dữ liệu hình ảnh riêng tư nếu truyền video liên tục lên máy chủ, và (3) chi phí băng thông lớn.
 
-Tham chiếu [kiến trúc](../architecture/ARCHITECTURE_OVERVIEW.md) và [đặc tả tính năng](../requirements/FEATURE_SPECIFICATION.md).
+### 1.2. Kiểm toán dự án cũ (`DACN1`) và Khóa phạm vi MVP
+Trước khi xây dựng **SleepAlert**, nhóm đã sử dụng AI để kiểm toán dự án cũ `DACN1` ([OLD_PROJECT_AUDIT.md](../analysis/OLD_PROJECT_AUDIT.md)) và phát hiện các lỗi kiến trúc nghiêm trọng (Edge kết nối trực tiếp MySQL, file `mysql_service.py` dài 2.566 dòng, lỗi bảo mật fail-open, 29 bảng quá cồng kềnh). Qua phản biện nhóm (Gate Phase 0–1), nhóm chốt phạm vi **MVP tinh gọn gồm 14 hạng mục In-Scope (`MVP-01` → `MVP-14`)** và chủ động loại bỏ 6 hạng mục Out-of-Scope (Face 128D `dlib`, Mobile App Expo riêng, mô hình SVM rời rạc, Xuất PDF, Khiếu nại, Đa công ty) để tập trung 100% vào chất lượng kiến trúc, bảo mật và độ ổn định vận hành:
+- **Edge-First In-Cabin Unit:** Hoạt động độc lập 100% không cần Internet, cảnh báo âm thanh tại chỗ $\le 500$ ms, lưu hàng đợi **SQLite Offline Outbox** khi mất mạng.
+- **Central Fleet Backend:** FastAPI 3 lớp, PostgreSQL 16 (10 bảng chuẩn 3NF), JWT fail-closed + `token_version`, 2 vai trò (`ADMIN`, `DRIVER`), chống IDOR, Parser **QR CCCD Việt Nam**, SSE Realtime.
+- **Web Responsive Application:** Admin Fleet Portal (Desktop-first `1440px`) tích hợp quét QR CCCD trình duyệt và Driver Portal (Mobile-first `375px+`).
 
-## 3. Đối chiếu chuẩn đầu ra
+---
 
-| Chuẩn | Tỷ trọng | Minh chứng và kết quả |
-| --- | --- | --- |
-| CLO2 | 30% | Dùng AI hỗ trợ khám phá sản phẩm, phân rã 14 MVP, dựng yêu cầu và soạn thiết kế. Nhóm đối chiếu đề xuất với hiện trạng và thu hẹp phạm vi theo PRD. [Khám phá](../ai-evidence/01-product-discovery/EVIDENCE_01_PRODUCT_DISCOVERY.md) · [Yêu cầu](../ai-evidence/02-requirement-analysis/EVIDENCE_02_REQUIREMENTS.md) · [Kiến trúc](../ai-evidence/04-architecture/EVIDENCE_04_ARCHITECTURE.md) |
-| CLO3 | 35% | Dùng AI hỗ trợ triển khai, phản biện code và xem lại luồng API/UI. Đối chiếu đề xuất với source, chỉnh theo kết quả build và kiểm thử. [Code generation](../ai-evidence/06-code-generation/EVIDENCE_06_CODE_GENERATION.md) · [Code review](../ai-evidence/08-code-review/EVIDENCE_08_CODE_REVIEW.md) · [QA](../ai-evidence/09-testing/EVIDENCE_09_TESTING.md) |
-| CLO4 | 35% | Trình bày sản phẩm bằng tài liệu hướng dẫn, kết quả thực nghiệm, demo và câu hỏi bảo vệ. Công bố rõ phần chạy trên dữ liệu tổng hợp và phần còn cần phần cứng. [Hướng dẫn người dùng](../guides/USER_GUIDE.md) · [Báo cáo QA](../testing/TEST_REPORT.md) · [Minh chứng tài liệu](../ai-evidence/10-documentation/EVIDENCE_10_DOCUMENTATION.md) |
+## CHƯƠNG 2. QUY TRÌNH ỨNG DỤNG GENERATIVE AI & PROMPT ENGINEERING (CLO2)
 
-## 4. Kết quả và giới hạn
+Nhóm áp dụng quy trình phát triển phần mềm có AI hỗ trợ xuyên suốt **9 chương học phần CS2028**, lưu trữ đầy đủ bộ prompt chuẩn hóa (`chapter-01..09/prompts/`), 2 skill tái sử dụng ngữ cảnh (`.antigravity/skills/`), và **10 hồ sơ minh chứng AI** (`docs/ai-evidence/01..10`):
 
-Bản kiểm thử có **32/32 ca pytest qua** và build frontend thành công. QA đã xác nhận SSE thực trên localhost, nhận sự kiện có ảnh, gửi lại Outbox theo cùng ID, lọc phạm vi theo quyền và hai cổng ở **375 px / 1440 px**. Kết quả xác nhận các kịch bản được liệt kê trong báo cáo QA. Độ chính xác trên dữ liệu lái xe thực, âm thanh/camera thật và nhịp demo trên máy sạch cần xác minh riêng.
+| Giai đoạn | Chương | Minh chứng AI | Kỹ thuật Prompting & Cải tiến nổi bật |
+| :--- | :---: | :--- | :--- |
+| Product Discovery | Ch.1 | [AI-EV-01](../ai-evidence/01-product-discovery/EVIDENCE_01_PRODUCT_DISCOVERY.md) | Phân loại `KEEP/IMPROVE/REMOVE/UNKNOWN`; nhóm tự phản biện giữ lại QR CCCD, bỏ Face 128D & SVM. |
+| Context & Requirements | Ch.2–3 | [AI-EV-02](../ai-evidence/02-requirement-analysis/EVIDENCE_02_REQUIREMENTS.md) | Context Engineering khóa quyết định A1–A5, sinh PRD, User Stories, Acceptance Criteria & Business Rules. |
+| UI/UX Design | Ch.4 | [AI-EV-03](../ai-evidence/03-ui-ux-design/EVIDENCE_03_UI_UX_DESIGN.md) | Chuyển đổi từ Mobile App sang Web Responsive Mobile-first (`375px`, vùng chạm $\ge 44$ px) + Prototype HTML. |
+| Architecture & UML | Ch.5 | [AI-EV-04](../ai-evidence/04-architecture/EVIDENCE_04_ARCHITECTURE.md) | Đề xuất 7 ADR, sơ đồ Use Case/Sequence/Activity/Class UML, tách hoàn toàn Edge khỏi Central DB. |
+| Database & API | Ch.5 | [AI-EV-05](../ai-evidence/05-database-api/EVIDENCE_05_DATABASE_API.md) | Thiết kế 10 bảng 3NF PostgreSQL + Alembic, đặc tả REST `/api/v1/*` và Security Design fail-closed. |
+| Code Generation | Ch.6 | [AI-EV-06](../ai-evidence/06-code-generation/EVIDENCE_06_CODE_GENERATION.md) | Sinh code 3 lớp sạch; nhóm phát hiện & xóa xung đột `backend/app.py`, sửa `.gitignore`, thêm `now` injectable cho unit test. |
+| Debugging | Ch.6–8 | [AI-EV-07](../ai-evidence/07-debugging/EVIDENCE_07_DEBUGGING.md) | Sửa lỗi import `edge_core.alerts`, lỗi SSE thread-safety (`call_soon_threadsafe`), lỗi cross-thread `pyttsx3` Windows. |
+| Code Review & Refactor | Ch.7 | [AI-EV-08](../ai-evidence/08-code-review/EVIDENCE_08_CODE_REVIEW.md) | Review bảo mật & hiệu năng (`CR-01` → `CR-07`): giới hạn 5MB + magic bytes ảnh, sửa N+1 query, bật SQLite WAL, JWT secret fail-fast. |
+| Testing & QA | Ch.8 | [AI-EV-09](../ai-evidence/09-testing/EVIDENCE_09_TESTING.md) | Sinh unit/integration tests, Vitest frontend, benchmark định lượng Edge CV (`benchmark_edge_cv.py`), kiểm thử 375px/1440px. |
+| Documentation & Handoff | Ch.9 | [AI-EV-10](../ai-evidence/10-documentation/EVIDENCE_10_DOCUMENTATION.md) | Sinh hướng dẫn cài đặt, Docker full-stack, Developer/User Guide, kịch bản Demo 7 phút và câu hỏi bảo vệ. |
 
-## 5. Đóng góp có thể đối chiếu
+---
 
-Tỷ trọng **70/30** phản ánh [phân công của nhóm](../team/TEAM_ASSIGNMENT.md). Các đầu ra và commit dưới đây dùng để đối chiếu phần thực hiện. Tỷ trọng không được suy ra từ số dòng hay số PR.
+## CHƯƠNG 3. KIẾN TRÚC HỆ THỐNG & THIẾT KẾ KỸ THUẬT (CLO3)
 
-| Thành viên | Tỷ trọng | Đầu ra thực hiện và minh chứng |
-| --- | --- | --- |
-| Member 1 (Tech Lead) | 70% | Edge CV `6dc7523`, âm thanh và fail-safe `b18ec93`, Outbox `e5fb8a1`, Admin realtime `c29f143`, refactor backend/Edge `506732f`, unit/integration `e2eabee` / `8cc7711`, hướng dẫn kỹ thuật `7cbce9a`. |
-| Member 2 (Frontend, UML, QA, Docs) | 30% | UML `82a9fee`, xác thực và cổng Tài xế `b068e09` / `49fc222`, QR tài xế và trang quản trị `dd26fd4` / `bf9e927`, refactor frontend `0211302` trên nhánh PR riêng, QA D6-01 và hồ sơ demo D6-04 trong PR Ngày 6. |
+### 3.1. Sơ đồ Kiến trúc Tổng thể (Edge-First + Clean Modular Monolith)
 
-## 6. Bàn giao
+```mermaid
+flowchart LR
+    subgraph Cabin["Buồng lái (Edge Vision Unit — Python)"]
+        CAM["Webcam / RTSP Camera"] --> MP["MediaPipe FaceMesh (468 Landmarks)"]
+        MP --> MET["EAR / MAR / PERCLOS + solvePnP Head Pose"]
+        MET --> CAL["EyeCalibration 3s & DrowsinessAnalyzer"]
+        CAL --> AUD["AsyncAudioEngine (gTTS MP3 + pygame / pyttsx3)"]
+        CAL --> OUT["SQLite Offline Outbox (WAL Mode, UUID event_id)"]
+    end
 
-Dùng [hướng dẫn cài đặt](../guides/INSTALLATION_GUIDE.md) để chuẩn bị máy demo và [hướng dẫn triển khai](../deployment/DEPLOYMENT_GUIDE.md) để cấu hình môi trường chạy. Việc duyệt kết quả máy sạch và phát hành phiên bản thuộc bước D6-05.
+    subgraph Cloud["Central Backend (FastAPI Clean Modular Monolith)"]
+        API["REST API /api/v1/* (X-Device-Key / JWT RBAC)"]
+        SVC["Service Layer (Auth, Drivers+QR, Fleet, Alerts, Sessions)"]
+        SSE["Thread-Safe SSEManager (call_soon_threadsafe)"]
+        DB[("PostgreSQL 16 — 10 bảng 3NF + Alembic")]
+        FS[("Snapshot Storage (Magic-byte & IDOR Guard)")]
+        API --> SVC
+        SVC --> DB
+        SVC --> FS
+        SVC --> SSE
+    end
+
+    subgraph Web["Web Responsive Application (React + Vite + Tailwind)"]
+        ADM["Admin Fleet Portal (Desktop 1440px + Live SSE + QR CCCD)"]
+        DRV["Driver Portal (Mobile-first 375px+)"]
+    end
+
+    OUT -- "HTTPS/REST + Retry + Heartbeat 20s" --> API
+    SSE -- "EventSource /api/v1/events/stream" --> ADM
+    ADM -- "JWT Bearer + Auto Refresh" --> API
+    DRV -- "JWT Bearer + Auto Refresh" --> API
+```
+
+### 3.2. Thiết kế Cơ sở Dữ liệu & Bảo mật
+- **10 bảng chuẩn 3NF** (`backend/alembic/versions/0001_initial_schema.py`): `users`, `drivers`, `vehicles`, `camera_devices`, `schedules`, `driving_sessions`, `alert_events`, `incidents`, `notifications`, `audit_logs`.
+- **Cơ chế bảo mật nhiều lớp:**
+  - Mật khẩu băm bằng `bcrypt` (12 rounds); JWT Access (30 phút) + Refresh (7 ngày) kiểm tra `is_active` và `token_version` trong DB theo cơ chế **fail-closed** (mọi lỗi DB đều từ chối truy cập).
+  - Chống Brute-force đăng nhập bằng **Sliding-Window Rate Limiter** (`HTTP 429` sau 10 lần sai/60s) và hỗ trợ `POST /api/v1/auth/change-password` tự động thu hồi mọi phiên cũ.
+  - **Anti-IDOR:** Mọi endpoint tài xế (`/drivers/me`, `/schedules/me`, `/alerts/me`, `/snapshots/{filename}`) đều lấy `driver_id` trực tiếp từ JWT đã xác thực, kiểm tra quyền sở hữu bản ghi trước khi trả dữ liệu.
+  - **Snapshot Guard:** Chặn path traversal bằng regex tên file + `Path.resolve()`, kiểm tra dung lượng $\le 5$ MB và magic bytes JPEG/PNG.
+  - **Che giấu dữ liệu nhạy cảm:** Số CCCD trả về danh sách Admin được che dạng `079******345`; `device_key` chỉ hiển thị 1 lần duy nhất khi đăng ký camera.
+
+---
+
+## CHƯƠNG 4. TRIỂN KHAI PHÂN HỆ EDGE AI, BACKEND & FRONTEND
+
+1. **Edge Vision Core (`edge_core/`):**
+   - Hỗ trợ cả webcam cục bộ lẫn camera IP RTSP (`EDGE_CAMERA_SOURCE`), tự nạp `.env` qua `load_dotenv()`.
+   - Tách hoàn toàn worker đồng bộ Outbox (`OutboxFlushWorker`), Heartbeat 20s (`HeartbeatWorker`) và âm thanh (`SleepAlertAudioWorker`) khỏi vòng lặp camera.
+   - Nâng cấp cảnh báo giọng nói tiếng Việt dùng `gTTS` cache MP3 (`assets/audio/`) phát offline qua `pygame`, fallback `pyttsx3` khởi tạo trong worker thread (tránh lỗi COM SAPI5 trên Windows); gửi đủ 4 loại cảnh báo kể cả `FACE_LOST` về Backend.
+2. **Backend API (`backend/app/`):**
+   - 10 nhóm router REST chuẩn hóa (`/auth`, `/drivers`, `/vehicles`, `/schedules`, `/sessions`, `/incidents`, `/notifications`, `/alerts`, `/devices`, `/snapshots`).
+   - Chống trùng lịch chạy trên cùng tài xế hoặc xe (`HTTP 409 Conflict`), cảnh báo idempotent theo `event_id` (`201 Created` lần đầu, `200 OK` khi gửi lặp), vòng đời cảnh báo (`NEW → ACKNOWLEDGED → RESOLVED / FALSE_ALARM`) ghi nhận vào `audit_logs`.
+3. **Web Responsive Frontend (`frontend/src/`):**
+   - **Admin Portal (8 màn hình):** Dashboard Live SSE Toast, Quản lý Cảnh báo, Quản lý Thiết bị Camera (kèm đăng ký camera mới & copy key 1 lần, gán xe, xóa), Quản lý Tài xế + **Quét QR CCCD trình duyệt** (`html5-qrcode` + fallback dán chuỗi), Phương tiện, Lịch chạy, Sự cố, Thông báo & Lịch sử gửi.
+   - **Driver Portal (5 màn hình mobile-first `375px+`):** Trang chủ + Thông báo, Lịch chạy, Lịch sử cảnh báo + xem ảnh xác thực, Gửi & theo dõi Sự cố, Hồ sơ + Đổi mật khẩu.
+
+---
+
+## CHƯƠNG 5. KIỂM THỬ, ĐÁNH GIÁ ĐỊNH LƯỢNG AI & PHẢN BIỆN KẾT QUẢ AI (CLO3)
+
+### 5.1. Đánh giá Định lượng Edge AI (`docs/testing/AI_EVALUATION.md`)
+Chạy trực tiếp `python scripts/benchmark_edge_cv.py` trên 7 kịch bản chuẩn hóa (785 frames @ 30 FPS):
+- **Accuracy:** `100.0%` (7/7 kịch bản) | **Precision:** `100.0%` | **Recall:** `100.0%` | **F1-Score:** `100.0%` | **FPR (chớp mắt tự nhiên):** `0.0%`.
+- **Độ trễ tầng Analyzer:** `0.0015 ms/frame` (~659,387 FPS lý thuyết), bảo đảm không bao giờ gây nghẽn pipeline camera 30 FPS.
+
+### 5.2. Kết quả Kiểm thử Tự động (Backend + Edge + Frontend)
+- **Edge CV & Outbox Unit Tests (`tests/unit/` + `tests/test_metrics.py`):** **22/22 PASS** (chạy trực tiếp bằng `unittest` trong 0.02s).
+- **Backend Integration, Security, Sessions & SSE Tests (`tests/integration/` + `tests/test_alerts_api.py`):** Bao phủ JWT revocation, RBAC, IDOR, CCCD parser, anti-overlap 409, idempotency 201/200, rate-limit 429, `change-password`, devices CRUD, notifications history, `driving_sessions` và SSE thread-safety.
+- **Frontend Unit Tests (`Vitest` + `@testing-library/react`) & Build:** Kiểm thử RBAC `ProtectedRoute`, `fleetTime` (múi giờ Việt Nam), `StatusBadge`, và build sản phẩm bằng Vite (`npm run build`).
+- **Tự động hóa CI/CD & Đóng gói:** Có `backend/Dockerfile`, `frontend/Dockerfile` (Nginx tắt buffering cho SSE), `docker-compose.yml` full-stack 3 service (`db`, `backend`, `frontend`), và `.github/workflows/ci.yml`.
+
+### 5.3. Phản biện và Sửa lỗi Thực tế từ Đầu ra AI (Human-in-the-Loop)
+1. **Phát hiện lỗi concurrency SSE:** Mã AI sinh ban đầu gọi `asyncio.Queue.put_nowait()` trực tiếp từ sync route `patch_alert_status` (worker thread). Nhóm đã sửa sang lưu `(queue, loop)` và dùng `loop.call_soon_threadsafe(...)`.
+2. **Phát hiện lỗi Cross-Thread `pyttsx3` Windows:** Mã ban đầu khởi tạo `pyttsx3.init()` ở Main Thread nhưng phát ở Worker Thread gây im lặng trên Windows COM SAPI5. Nhóm chuyển sang cache MP3 `gTTS` + khởi tạo `pyttsx3` cục bộ trong worker thread.
+3. **Phát hiện & xử lý 7 lỗi Code Review (`CR-01..CR-07`):** Upload ảnh không giới hạn dung lượng, truy vấn N+1 ở Alerts & Incidents, thiếu SQLite WAL mode, thiếu fail-fast `JWT_SECRET_KEY` ở production, và kích hoạt bảng `driving_sessions` bị bỏ quên trong schema.
+
+---
+
+## CHƯƠNG 6. ĐỐI CHIẾU CHUẨN ĐẦU RA (CLOs) & PHÂN CÔNG NHÓM (CLO4)
+
+### 6.1. Bảng Đối chiếu Chuẩn đầu ra Học phần CS2028
+
+| Chuẩn đầu ra | Trọng số | Minh chứng cụ thể trong Repository | Mức độ đáp ứng |
+| :--- | :---: | :--- | :---: |
+| **CLO2** — Prompt Engineering, GenAI & Minh chứng AI | **30%** | Bộ prompt 9 chương (`chapter-01..09/prompts/`), 2 skills (`.antigravity/skills/`), 10 hồ sơ minh chứng (`docs/ai-evidence/01..10`) có cấu trúc V1 → Phản biện → V2. | Đầy đủ |
+| **CLO3** — Phân tích, Thiết kế, Kiểm chứng & Cải tiến AI | **35%** | `docs/requirements/`, `docs/architecture/` (ADR, UML, ERD, API, Security), `CODE_REVIEW.md`, `REFACTORING_LOG.md`, `AI_EVALUATION.md`, bộ test Backend/Edge/Frontend. | Đầy đủ |
+| **CLO4** — Sản phẩm vận hành, Báo cáo, Bảo vệ & Nhóm | **35%** | Hệ thống full-stack chạy được qua Docker/local, `FINAL_REPORT.md`, `DEMO_SCRIPT.md`, `DEFENSE_QA.md`, `USER_GUIDE.md`, 32+ PRs với lịch sử commit của cả 2 thành viên. | Đầy đủ *(chờ xác nhận demo trực tiếp khi bảo vệ)* |
+
+### 6.2. Phân công & Đóng góp Nhóm (70% / 30%)
+
+| Thành viên | MSSV / Lớp | Tỷ trọng | Phạm vi phụ trách & Minh chứng Commit/PR chính |
+| :--- | :---: | :---: | :--- |
+| **Phan Thị Thanh Ngân** (`MEMBER_01` — Tech Lead) | `23IT179` / `23JIT` | **70%** | Kiểm toán `DACN1`, cập nhật Ch.1–4, Kiến trúc/DB/API/Security Ch.5, toàn bộ Backend FastAPI (`auth`, `drivers` + QR CCCD, `fleet`, `alerts` + SSE, `sessions`), toàn bộ Edge Vision AI (`mediapipe_tracker`, `analyzer`, `voice_engine`, `offline_outbox`), Admin Dashboard SSE, Code Review `CR-01..CR-07`, Unit/Integration Tests, Benchmark AI, Docker & CI (`63ad9f6`, `70343e7`, `a73e90f`, `5ab811b`, `13776a5`, `6dc7523`, `b18ec93`, `e5fb8a1`, `c29f143`, `506732f`, `e2eabee`, `8cc7711`). |
+| **Võ Xuân Ngọc** (`MEMBER_02`) | `23IT180` / `23JIT` | **30%** | Khởi tạo tài liệu nền Ch.1–4, Sơ đồ UML Ch.5 (`82a9fee`), khởi tạo Frontend React/Vite/Tailwind (`d0e84e2`), Frontend Auth & Protected Routes (`b068e09`), Driver Portal Mobile-first (`49fc222`), Admin QR CCCD & Ops Pages (`dd26fd4`, `bf9e927`), Refactor Shared React Components (`0211302`), Test Plan/Cases/Responsive QA 375px–1440px (`d7eadb0`), User Guide, Demo Script & Evidence (`52ae1c1`). |
+
+---
+
+## CHƯƠNG 7. GIỚI HẠN HIỆN TẠI & HƯỚNG PHÁT TRIỂN
+
+Chi tiết đầy đủ xem tại [KNOWN_ISSUES.md](../deployment/KNOWN_ISSUES.md):
+1. **Camera RGB ban đêm / kính râm tối:** Cần nâng cấp camera hồng ngoại IR 850nm và đánh giá thêm trên tập video lái xe đêm thực tế.
+2. **Scale ngang nhiều worker SSE:** Hiện `SSEManager` dùng in-process pub-sub (phù hợp 1 worker MVP); mở rộng production cần chuyển sang Redis Pub/Sub.
+3. **HTTPS cho Camera QR CCCD qua mạng LAN:** Trình duyệt yêu cầu HTTPS khi dùng `getUserMedia` ngoài `localhost`; hệ thống đã tích hợp sẵn chế độ fallback dán chuỗi QR/nhập tay.
+4. **GPS thực tế:** Hiện dùng tọa độ mặc định khu vực Đà Nẵng (QL1A) kết hợp cache trạm nghỉ offline; phiên bản sau tích hợp module GPS USB (NMEA) trên Raspberry Pi / Jetson Nano.

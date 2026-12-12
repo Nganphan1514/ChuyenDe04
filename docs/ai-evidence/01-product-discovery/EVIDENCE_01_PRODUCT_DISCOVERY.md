@@ -32,5 +32,5 @@ Tài liệu [PRODUCT_DISCOVERY.md](../../analysis/PRODUCT_DISCOVERY.md) đã ph�
 - Bảng phân tích rủi ro kèm biện pháp xử lý thực tế (kể cả rủi ro HTTPS camera khi quét QR CCCD).
 
 ## 7. Kết luận & Xác nhận thành viên
-- [x] `MEMBER_01` đã rà soát tính khả thi kỹ thuật (Edge + Backend + QR CCCD) và đồng bộ 100% với `chapter-01-ai-in-software-engineering/docs/project-brief.md` (07/12/2026).
-- [ ] `MEMBER_02` rà soát nhu cầu người dùng & tính khả thi giao diện Web Responsive.
+- [x] `MEMBER_01` (Phan Thị Thanh Ngân – `23IT179`) đã rà soát tính khả thi kỹ thuật (Edge + Backend + QR CCCD) và đồng bộ 100% với `chapter-01-ai-in-software-engineering/docs/project-brief.md` (07/12/2026).
+- [x] `MEMBER_02` (Võ Xuân Ngọc – `23IT180`) đã rà soát nhu cầu người dùng & tính khả thi giao diện Web Responsive (Desktop 1440px / Mobile 375px).

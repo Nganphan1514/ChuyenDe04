@@ -87,6 +87,9 @@ class EdgeRunner:
         now = time.monotonic()
         if result.face_lost:
             self.audio.trigger_face_lost()
+            self._enqueue_alert_event(
+                frame_bgr, result, now, capture_snapshot=True, alert_type_override="FACE_LOST"
+            )
             return
 
         if result.state == "DROWSY":
@@ -109,7 +112,12 @@ class EdgeRunner:
             self._fatigue_timestamps.clear()
 
     def _enqueue_alert_event(
-        self, frame_bgr, result: AnalysisResult, now: float, capture_snapshot: bool
+        self,
+        frame_bgr,
+        result: AnalysisResult,
+        now: float,
+        capture_snapshot: bool,
+        alert_type_override: Optional[str] = None,
     ) -> None:
         if (now - self._last_event_enqueued_at) < 5.0:
             return
@@ -122,7 +130,7 @@ class EdgeRunner:
         )
         payload = {
             "event_id": event_id,
-            "alert_type": result.state,
+            "alert_type": alert_type_override or result.state,
             "severity": result.severity,
             "ear_value": result.ear,
             "mar_value": result.mar,
@@ -134,12 +142,12 @@ class EdgeRunner:
         self.outbox.enqueue(payload, snapshot_path=snap_path, event_id=event_id)
 
     def run(self) -> None:
-        cap = cv2.VideoCapture(settings.CAMERA_INDEX)
+        cap = cv2.VideoCapture(settings.CAMERA_SOURCE)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, settings.FRAME_WIDTH)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, settings.FRAME_HEIGHT)
         if not cap.isOpened():
             self._camera_ok = False
-            raise RuntimeError(f"Cannot open camera index {settings.CAMERA_INDEX}")
+            raise RuntimeError(f"Cannot open camera source {settings.CAMERA_SOURCE}")
 
         self._start_background_workers()
         paused = False

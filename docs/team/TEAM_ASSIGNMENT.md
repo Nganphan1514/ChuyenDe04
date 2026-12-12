@@ -1,7 +1,7 @@
 # BẢNG PHÂN CÔNG CHI TIẾT & LỊCH COMMIT 6 NGÀY (07/12 – 12/12)
 
 > **Dự án:** SleepAlert — Tái xây dựng từ `DACN1` theo chuẩn **Chuyên đề 4 (CS2028)**  
-> **Tỷ lệ phân công:** `MEMBER_01` (Bạn — Tech Lead / Backend + Edge + Core Logic): **70%** (**24 commits**) | `MEMBER_02` (Thành viên 2 — Frontend + UML + QA + Docs): **30%** (**10 commits**)  
+> **Tỷ lệ phân công:** `MEMBER_01` (**Phan Thị Thanh Ngân** — `23IT179` – `23JIT` — Tech Lead / Backend + Edge + Core Logic): **70%** (**24 commits**) | `MEMBER_02` (**Võ Xuân Ngọc** — `23IT180` – `23JIT` — Frontend + UML + QA + Docs): **30%** (**10 commits**)  
 > **KPI Commit:** Tổng **34 commits** trong **6 ngày (07/12 → 12/12)** — đảm bảo **mỗi ngày tối thiểu 5–6 commits**, **mọi chương từ Chương 1 đến Chương 9 cả 2 thành viên đều có đóng góp & commit** *(riêng Chương 1–4 `MEMBER_02` đã có commit nền trên repo nên `MEMBER_01` phụ trách các commit `update chương 1..4`)*.
 
 ---

@@ -294,3 +294,31 @@ def register_device(payload: DeviceCreateRequest, db: Session) -> DeviceCreateRe
     db.commit()
     db.refresh(device)
     return DeviceCreateResponse(device=to_device_response(device), device_key=raw_key)
+
+
+def update_device(device_id: int, vehicle_id: Optional[int], db: Session) -> DeviceResponse:
+    device = db.query(CameraDevice).filter(CameraDevice.id == device_id).first()
+    if device is None:
+        raise NotFoundError(f"Camera device {device_id} not found")
+    if vehicle_id is not None:
+        if not db.query(Vehicle).filter(Vehicle.id == vehicle_id).first():
+            raise NotFoundError(f"Vehicle {vehicle_id} not found")
+        existing = (
+            db.query(CameraDevice)
+            .filter(CameraDevice.vehicle_id == vehicle_id, CameraDevice.id != device_id)
+            .first()
+        )
+        if existing:
+            raise ConflictError(f"Vehicle {vehicle_id} already has a registered camera device")
+    device.vehicle_id = vehicle_id
+    db.commit()
+    db.refresh(device)
+    return to_device_response(device)
+
+
+def delete_device(device_id: int, db: Session) -> None:
+    device = db.query(CameraDevice).filter(CameraDevice.id == device_id).first()
+    if device is None:
+        raise NotFoundError(f"Camera device {device_id} not found")
+    db.delete(device)
+    db.commit()

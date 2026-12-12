@@ -12,9 +12,16 @@ from backend.app.schemas.device import (
     DeviceCreateRequest,
     DeviceCreateResponse,
     DeviceResponse,
+    DeviceUpdateRequest,
     HeartbeatRequest,
 )
-from backend.app.services.alert_service import list_devices, record_heartbeat, register_device
+from backend.app.services.alert_service import (
+    delete_device,
+    list_devices,
+    record_heartbeat,
+    register_device,
+    update_device,
+)
 
 router = APIRouter(tags=["Devices"])
 
@@ -43,3 +50,23 @@ def create_device(
     db: Session = Depends(get_db),
 ):
     return register_device(payload, db)
+
+
+@router.put("/devices/{device_id}", response_model=DeviceResponse)
+def edit_device(
+    device_id: int,
+    payload: DeviceUpdateRequest,
+    _: User = Depends(require_role("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    return update_device(device_id, payload.vehicle_id, db)
+
+
+@router.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_device(
+    device_id: int,
+    _: User = Depends(require_role("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    delete_device(device_id, db)
+    return None

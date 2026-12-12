@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Tài liệu tham chiếu lịch sử (Baseline cũ).** Tài liệu Kiến trúc chính thức hiện hành xem tại [docs/architecture/ARCHITECTURE_OVERVIEW.md](../architecture/ARCHITECTURE_OVERVIEW.md).
+
 # THIẾT KẾ KIẾN TRÚC HỆ THỐNG (SYSTEM ARCHITECTURE)
 
 ## DỰ ÁN: SLEEPALERT
