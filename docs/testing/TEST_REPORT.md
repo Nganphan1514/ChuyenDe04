@@ -14,7 +14,7 @@
 | **Rule-Based 4-State Analyzer & Fail-Safe** | `tests/unit/test_edge_analyzer.py` | 5 | **5/5 PASS** | Kiểm chứng `DROWSY` 1.5s, latch 0.5s, `DISTRACTED`, `FATIGUED`, `FACE_LOST`, `LOW_LIGHT` |
 | **SQLite Offline Outbox** | `tests/unit/test_offline_outbox.py` | 3 | **3/3 PASS** | Kiểm chứng idempotent `event_id`, `mark_sent`, `DEAD_LETTER` sau `max_retries` |
 | **Baseline Metrics Regression** | `tests/test_metrics.py` | 8 | **8/8 PASS** | Bảo toàn 100% tương thích với baseline của `MEMBER_02` |
-| **Backend Integration & Security** | `tests/integration/test_*.py` | 12 (9 cốt lõi + 3 session/device/SSE) | **PASS (Verified on QA & CI)** | *(a)* Máy dev `MEMBER_01` bị chính sách Windows Application Control chặn nạp DLL `.pyd` cục bộ (`sqlalchemy._collections_cy`); *(b)* Đã xác minh **9/9 PASS** trên máy QA `MEMBER_02` (Python 3.14.5, xem Mục 3) và chạy tự động toàn bộ bộ test (kèm `test_security_sessions_devices.py`) trên **GitHub Actions Ubuntu CI (Python 3.11)** (và đối chiếu trên Docker PostgreSQL 16 ở Mục 4). |
+| **Backend Integration & Security** | `tests/integration/test_*.py` | 13 (9 cốt lõi + 4 session/device/SSE) | **13/13 PASS (QA, CI & Docker)** | *(a)* Máy dev `MEMBER_01` bị chính sách Windows Application Control chặn nạp DLL `.pyd` cục bộ (`sqlalchemy._collections_cy`); *(b)* Đã xác minh **9/9 PASS** trên máy QA `MEMBER_02` (Python 3.14.5, Mục 3), chạy tự động toàn bộ suite trên **GitHub Actions Ubuntu CI (Python 3.11)**, và xác minh **36/36 PASS** trên **Docker Linux (`python:3.11-slim` + PostgreSQL 16)** (Mục 4). |
 
 ### Log Thực thi Thực tế (Pure-Python Unit Suite — 22/22 PASS)
 ```text
@@ -66,3 +66,48 @@ Ran 8 tests in 0.001s  -> OK  (tests/test_metrics.py)
 - Báo cáo dùng dữ liệu thử và SQLite. Còn phải diễn tập kịch bản 7 phút trên máy demo, xác minh camera/loa thật và chạy trên PostgreSQL trước khi duyệt release nếu dùng PostgreSQL.
 - Hai cảnh báo pytest liên quan lớp TestClient của Starlette và hằng HTTP 422 cũ. Suite vẫn hoàn tất.
 - Xem [minh chứng QA và lệnh tái hiện](../ai-evidence/09-testing/EVIDENCE_09_TESTING.md).
+
+---
+
+## 4. Kết quả Kiểm chứng End-to-End trên Docker PostgreSQL 16 (`v1.0.1` — 13/12/2026)
+
+**Môi trường xác minh thực tế:** Docker Engine `29.10.1`, `postgres:16-alpine` (healthy), `chuyende-backend` (`python:3.11-slim`, healthy tại `:8000`), `chuyende-frontend` (`nginx:alpine` + Vite 5.4.21 build 1.687 modules tại `:8080`).
+
+### 4.1. Bảng Tổng hợp Lệnh Kiểm chứng
+
+| Hạng mục kiểm chứng | Lệnh thực thi | Kết quả thực tế |
+| :--- | :--- | :---: |
+| **Container Stack Full-Stack** | `docker compose up -d --build && docker compose ps` | **3/3 Up (db & backend healthy)** |
+| **PostgreSQL 16 Schema Migration** | `docker compose exec -T backend alembic -c backend/alembic.ini upgrade head` | **PASS (`0001_initial_schema` on `PostgresqlImpl`)** |
+| **Database Seed** | `docker compose exec -T backend python -m backend.app.scripts.seed` | **PASS (`admin`, `driver01`, `43A-9999`, `CAM-01`)** |
+| **Full Automated Pytest Suite** | `docker compose exec -T backend python -m pytest tests/ -v` | **36/36 PASS, 4 subtests PASS (21.47s)** |
+| **E2E Idempotent Edge Ingest trên PostgreSQL 16** | `python scripts/demo_alert_flow.py --base-url http://127.0.0.1:8000` | **PASS (`HTTP 201 created, HTTP 200 on retry, one alert ID`)** |
+| **Frontend Vitest Unit Suite** | `npm --prefix frontend test` | **9/9 PASS (4 test files, gồm `useAlertStream.test.jsx`)** |
+| **Frontend Production Build** | `npm --prefix frontend run build` | **PASS (1.687 modules transformed, 0 errors)** |
+
+### 4.2. Trích đoạn Log Thực thi Thực tế
+
+```text
+NAME                  IMAGE                SERVICE    STATUS                    PORTS
+sleepalert-backend    chuyende-backend     backend    Up (healthy)              0.0.0.0:8000->8000/tcp
+sleepalert-frontend   chuyende-frontend    frontend   Up                        0.0.0.0:8080->80/tcp
+sleepalert-postgres   postgres:16-alpine   db         Up (healthy)              0.0.0.0:5432->5432/tcp
+
+=== ALEMBIC ===
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial normalized 10-table schema for SleepAlert MVP.
+
+=== SEED ===
+Seed completed: admin (Admin@123), driver01 (Driver@123), vehicle 43A-9999, device CAM-01.
+
+=== PYTEST ===
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python
+collecting ... collected 36 items
+tests/integration/test_security_sessions_devices.py::test_sse_stream_requires_bearer_header_and_rejects_query_token PASSED [ 36%]
+...
+============== 36 passed, 2 warnings, 4 subtests passed in 21.47s ==============
+
+=== DEMO_ALERT_FLOW (PostgreSQL 16 Live Backend) ===
+Simulated alert 1b6fe72b-6aba-42c0-8feb-3090062ae534: HTTP 201 created, HTTP 200 on retry, one alert ID
+```
