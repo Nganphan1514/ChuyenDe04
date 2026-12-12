@@ -16,6 +16,7 @@
 | **CR-05** | `backend/app/services/fleet_service.py` | So sánh `start_time`/`end_time` trực tiếp chưa chuẩn hóa UTC. | Thêm helper `_to_utc()` chuẩn hóa toàn bộ mốc thời gian về UTC trước khi kiểm tra trùng ca. | **DONE** |
 | **CR-06** | `edge_core/alerts/voice_engine.py` | `SIREN` bị bỏ qua nếu `_queue` đầy cảnh báo nhẹ. | Tự xả 1 mục cũ trong `_queue` khi đầy để ưu tiên tuyệt đối cho còi `SIREN`. | **DONE** |
 | **CR-07** | `backend/app/services/fleet_service.py` | Import thừa `and_`. | Xóa import thừa `and_`. | **DONE** |
+| **CR-08** | `frontend/src/hooks/useAlertStream.js`, `backend/app/api/deps.py`, `backend/app/api/v1/alerts.py`, `backend/app/api/v1/snapshots.py` | Dùng `EventSource` truyền JWT Access Token trên URL `?token=...` và duy trì `get_current_user_or_query_token`. | Chuyển `useAlertStream.js` sang `fetch()` streaming với header `Authorization: Bearer` + `AbortController` + retry backoff 2s→5s; đổi `/events/stream` sang `require_role("ADMIN")` và `/snapshots/{filename}` sang `get_current_user`; xóa `get_current_user_or_query_token` và bổ sung test hồi quy Backend + Vitest (`50d01c9`). | **RESOLVED** |
 
 ---
 

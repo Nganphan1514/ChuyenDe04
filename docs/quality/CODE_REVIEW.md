@@ -17,14 +17,15 @@
 | **CR-05** | **MEDIUM** | `backend/app/services/fleet_service.py` (`_assert_no_schedule_conflict`, dòng 115) | Chưa chuẩn hóa UTC khi so sánh `start_time`/`end_time` nếu client gửi lẫn datetime có/không có timezone. | Có thể gây lỗi so sánh hoặc lệch múi giờ giữa PostgreSQL và SQLite test. | Chuẩn hóa `start_time`/`end_time` về UTC trước khi kiểm tra giao khoảng và lưu DB. |
 | **CR-06** | **MEDIUM** | `edge_core/alerts/voice_engine.py` (`trigger_critical_siren`, dòng 99) | Nếu hàng đợi `_queue` đầy cảnh báo nhẹ (`WARNING`), sự kiện `SIREN` khẩn cấp có thể bị bỏ qua (`queue.Full`). | Giảm độ tin cậy đánh thức tài xế trong tình huống dồn nhiều cảnh báo liên tiếp. | Xả 1 phần tử cũ trong queue để ưu tiên đẩy `SIREN` vào ngay lập tức. |
 | **CR-07** | **LOW** | `backend/app/services/fleet_service.py` (dòng 5) | Import thừa `and_` từ `sqlalchemy` không sử dụng. | Cảnh báo lint PEP 8 (`F401`). | Xóa import thừa `and_`. |
+| **CR-08** | **HIGH** | `frontend/src/hooks/useAlertStream.js` (dòng 27), `backend/app/api/deps.py` (`get_current_user_or_query_token`), `backend/app/api/v1/alerts.py` (`/events/stream`) | Truyền JWT Access Token qua query string `?token=<jwt>` cho `EventSource` SSE. | Lộ JWT trong access log Nginx/Uvicorn, proxy log và lịch sử trình duyệt (trái với nguyên tắc đã khắc phục ở `FE-03`). | **RESOLVED (`50d01c9`)**: Chuyển `useAlertStream.js` sang `fetch()` streaming gửi `Authorization: Bearer`, đổi `/events/stream` sang `require_role("ADMIN")` và xóa bỏ `get_current_user_or_query_token`. |
 
 ---
 
 ## Tóm tắt Mức độ (Backend & Edge Core)
 - **Critical:** 0
-- **High:** 3 (`CR-01`, `CR-02`, `CR-03`) — **Bắt buộc xử lý ở `D5-02`**
-- **Medium:** 3 (`CR-04`, `CR-05`, `CR-06`) — **Xử lý ở `D5-02`**
-- **Low:** 1 (`CR-07`) — **Xử lý ở `D5-02`**
+- **High:** 4 (`CR-01`, `CR-02`, `CR-03`, `CR-08`) — **Đã xử lý 100%** (`506732f`, `50d01c9`)
+- **Medium:** 3 (`CR-04`, `CR-05`, `CR-06`) — **Đã xử lý 100%** (`506732f`)
+- **Low:** 1 (`CR-07`) — **Đã xử lý 100%** (`506732f`)
 
 
 ## Phát hiện Frontend React (`MEMBER_02`)
