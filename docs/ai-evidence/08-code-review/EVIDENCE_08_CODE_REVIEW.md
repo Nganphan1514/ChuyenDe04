@@ -24,6 +24,48 @@
 ## 3. Prompt V2 (Cải tiến)
 Yêu cầu AI chỉ tái cấu trúc có mục tiêu theo từng mã `CR`, giữ nguyên hợp đồng API đang chạy và viết kèm unit/integration test hồi quy cho từng lỗi đã sửa.
 
+### Trích đoạn Đối chiếu Thực tế: Before (AI V1) vs After (Human-in-the-loop V2)
+
+**1. `CR-01` — Chặn Upload quá cỡ & giả mạo định dạng trong `backend/app/api/v1/alerts.py` (commit `506732f`):**
+```diff
++MAX_SNAPSHOT_BYTES = 5 * 1024 * 1024  # 5 MB
++
++def _validate_snapshot_bytes(data: bytes) -> None:
++    if len(data) > MAX_SNAPSHOT_BYTES:
++        raise HTTPException(status_code=413, detail="Snapshot exceeds 5 MB limit")
++    is_jpeg = data.startswith(b"\xff\xd8\xff")
++    is_png = data.startswith(b"\x89PNG\r\n\x1a\n")
++    if not (is_jpeg or is_png):
++        raise HTTPException(status_code=400, detail="Snapshot must be a valid JPEG or PNG image")
+...
+     snapshot_bytes = await snapshot.read() if snapshot is not None else None
++    if snapshot_bytes:
++        _validate_snapshot_bytes(snapshot_bytes)
+```
+
+**2. `CR-08` — Loại bỏ truyền JWT qua URL Query String trên SSE trong `frontend/src/hooks/useAlertStream.js` & `backend/app/api/v1/alerts.py` (commit `50d01c9`):**
+```diff
+-    const url = `${API_BASE}/events/stream?token=${encodeURIComponent(accessToken)}`;
+-    const eventSource = new EventSource(url);
++    const response = await fetch(`${API_BASE}/events/stream`, {
++      method: "GET",
++      headers: {
++        Authorization: `Bearer ${accessToken}`,
++        Accept: "text/event-stream",
++      },
++      cache: "no-store",
++      signal: activeController.signal,
++    });
+```
+```diff
+ @router.get("/events/stream")
+ async def stream_alert_events(
+-    current_user: User = Depends(get_current_user_or_query_token),
++    _: User = Depends(require_role("ADMIN")),
+ ):
+```
+*Lý do sửa:* Tránh lộ JWT Access Token trong access log của Nginx/Uvicorn, proxy log và lịch sử trình duyệt; đồng thời xóa bỏ hoàn toàn `get_current_user_or_query_token` khỏi `backend/app/api/deps.py` và bổ sung test hồi quy xác nhận `?token=<jwt>` trả về `HTTP 401`.
+
 ## 4. Kết quả Xác minh
 - Xem chi tiết tại [CODE_REVIEW.md](../../quality/CODE_REVIEW.md) và [REFACTORING_LOG.md](../../quality/REFACTORING_LOG.md).
 - Toàn bộ unit test Edge (22/22) và benchmark Edge CV (7/7 kịch bản) đều PASS sau refactor.
