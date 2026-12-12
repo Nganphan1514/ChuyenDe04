@@ -2,23 +2,26 @@
 
 > **Giai đoạn:** Phase 2 – Requirement Engineering (`P3.1`, `P3.2`, `P3.3`)  
 > **Mã minh chứng:** `AI-EV-02`  
-> **Thành viên thực hiện:** `MEMBER_01`
+> **Thành viên thực hiện:** Phan Thị Thanh Ngân (`23IT179` – `MEMBER_01`) & Võ Xuân Ngọc (`23IT180` – `MEMBER_02`)
 
 ---
 
-## 1. Vấn đề cần giải quyết
-Chuyển hóa tài liệu Product Discovery (`MVP-01` → `MVP-14`) thành bộ đặc tả yêu cầu hoàn chỉnh gồm 7 tài liệu chuẩn hóa (`PRD`, `USER_STORIES`, `ACCEPTANCE_CRITERIA`, `FEATURE_SPECIFICATION`, `BUSINESS_RULES`, `USE_CASES`, `NON_FUNCTIONAL_REQUIREMENTS`), đồng bộ 100% với thư mục `chapter-03-ai-for-requirements-product-analysis/docs/`.
+## 1. Prompt V1 (Sinh Yêu cầu & Đặc tả Ban đầu — `P3.1`)
+> "Dựa trên `project-context.md` và `PRODUCT_DISCOVERY.md` đã khóa 5 quyết định MVP, soạn bộ 7 tài liệu đặc tả yêu cầu (`PRD`, `USER_STORIES`, `ACCEPTANCE_CRITERIA`, `FEATURE_SPECIFICATION`, `BUSINESS_RULES`, `USE_CASES`, `NON_FUNCTIONAL_REQUIREMENTS`) phân loại MoSCoW và tiêu chí chấp nhận định dạng Gherkin cho SleepAlert."
 
-## 2. Prompt vòng 1 (`P3.1` — Sinh yêu cầu & Đặc tả)
-> "Dựa trên `project-context.md` và `PRODUCT_DISCOVERY.md` đã khóa 5 quyết định MVP, soạn PRD phân loại MoSCoW, User Stories, Acceptance Criteria định dạng Gherkin, Business Rules, Use Cases và NFR cho SleepAlert."
+## 2. Đầu ra AI V1 & Thiếu sót Phát hiện bởi Nhóm (Human-in-the-loop — `P3.2`)
+Khi thực hiện **Review Gate `P3.2`**, nhóm đối chiếu đầu ra AI với `chapter-03` gốc và phát hiện **4 thiếu sót quan trọng**:
+1. **Thiếu phạm vi Backend & Web trong `chapter-03` gốc:** Bản `product-requirements.md` ban đầu chỉ mô tả 8 FR của Edge (`FR-01` → `FR-08`), bỏ sót Auth JWT, RBAC 2 vai trò, Quét QR CCCD, chống trùng lịch chạy, SSE và Driver Mobile Web.
+2. **Thiếu quy tắc toán học chống trùng lịch (`BR-07`):** AI chỉ ghi chung chung "không cho trùng lịch", chưa định nghĩa điều kiện giao khoảng `[start, end)`: `new.start < existing.end AND new.end > existing.start` áp dụng cho cả `driver_id` và `vehicle_id` và mã trả về `HTTP 409 Conflict`.
+3. **Thiếu kịch bản Fallback cho QR CCCD trên HTTP LAN:** AI mặc định trình duyệt luôn mở được camera `getUserMedia()`, quên rằng trình duyệt chặn camera trên HTTP khác `localhost`.
+4. **Chưa rõ cơ chế bảo vệ ảnh Snapshot (`BR-12`):** Chưa chỉ rõ lưu filesystem (không dùng `BYTEA`) và chặn path traversal `../`.
 
-## 3. Kết quả AI sinh ra & Kiểm duyệt tại Review Gate (`P3.2` — Human-in-the-loop)
-Khi thực hiện **Review Gate `P3.2`** đối chiếu giữa `chapter-03` gốc và phạm vi MVP mới, `MEMBER_01` phát hiện và xử lý **4 mâu thuẫn / thiếu sót quan trọng**:
-1. **Thiếu phạm vi Backend & Web trong `chapter-03` gốc:** Bản `product-requirements.md` ban đầu chỉ mô tả 8 FR của Edge (`FR-01` → `FR-08`), chưa bao phủ Auth JWT, RBAC 2 vai trò, Quét QR CCCD, chống trùng lịch chạy, SSE và Driver Mobile Web. → **Đã bổ sung đầy đủ `MVP-01` → `MVP-14` theo MoSCoW.**
-2. **Thiếu quy tắc chống trùng khoảng thời gian lịch chạy (`BR-07`):** Cần định nghĩa rõ điều kiện giao khoảng `new.start < existing.end AND new.end > existing.start` áp dụng cho cả `driver_id` và `vehicle_id`, trả `409 Conflict`. → **Đã chuẩn hóa trong `BUSINESS_RULES.md` và `AC-07`.**
-3. **Thiếu quy tắc Fallback khi trình duyệt không có camera quét QR CCCD:** Khi demo trên máy bàn hoặc HTTP LAN, `getUserMedia` có thể bị chặn. → **Đã thêm yêu cầu fallback dán chuỗi QR mẫu hoặc nhập tay vào `UC-04` và `AC-06`.**
-4. **Ràng buộc lưu ảnh Snapshot & chống Path Traversal (`BR-12`):** Làm rõ ảnh lưu filesystem (không dùng `BYTEA`), kiểm tra quyền sở hữu và chặn ký tự `../` ở endpoint `/api/v1/snapshots/{filename}`.
+## 3. Prompt V2 (Cải tiến & Chuẩn hóa)
+> "Cập nhật đồng bộ 7 tài liệu trong `docs/requirements/` và 2 file `chapter-03/docs/`: mở rộng đủ `MVP-01` → `MVP-14` theo MoSCoW, bổ sung công thức giao khoảng `BR-07` trả `409`, bổ sung fallback dán chuỗi QR/nhập tay vào `UC-04` & `AC-06`, và quy định lưu file ảnh + regex chống path traversal trong `BR-12`."
 
-## 4. Kết quả sau cải tiến (`P3.3`)
-- Toàn bộ 7 file trong `docs/requirements/` và 2 file trong `chapter-03-ai-for-requirements-product-analysis/docs/` đã đồng bộ, nhất quán 100%, không còn sót tính năng bị loại bỏ (Face 128D, SVM, Mobile Expo, 6 vai trò).
-- Sẵn sàng chuyển sang cập nhật **Chương 4 (UI/UX Design & Prototype)**.
+## 4. Kết quả Xác minh Thực tế
+- Toàn bộ 7 file trong `docs/requirements/` và 2 file trong `chapter-03-ai-for-requirements-product-analysis/docs/` đã đồng bộ 100% (commit `f26bb48`), không còn sót tính năng ngoài phạm vi (Face 128D, SVM, Mobile Expo, 6 vai trò).
+- Quy tắc `BR-07` và `BR-12` đã được ánh xạ trực tiếp sang code kiểm thử tự động trong `tests/integration/test_drivers_schedules.py` và `tests/integration/test_alerts_devices.py`.
+
+## 5. Bài học về Giới hạn của AI
+AI sinh tài liệu yêu cầu rất nhanh về mặt cấu trúc, nhưng hay bỏ qua **điều kiện biên nghiệp vụ (edge cases)** như giao khoảng thời gian hay hạn chế HTTPS camera của trình duyệt — bắt buộc sinh viên phải rà soát theo kịch bản vận hành thực tế.

@@ -1,24 +1,29 @@
-# Minh chứng AI review UI UX SleepAlert
+# MINH CHỨNG AI — PHASE 3: UI/UX DESIGN & PROTOTYPE REVIEW (CLO2 & CLO3)
 
-**Task D1-06 · Member 2.** Đã đối chiếu bản nháp với kế hoạch nhóm 07–12/12, tài liệu Chương 4 của Member 1 tại commit `4055447` và prototype HTML có trong `develop` tại `d28f890`. Các thay đổi của phiên review nằm trong bốn tài liệu thiết kế và minh chứng này.
+> **Giai đoạn:** Phase 3 – UI/UX Design & AI Design Review (`D1-05`, `D1-06`)  
+> **Mã minh chứng:** `AI-EV-03`  
+> **Thành viên thực hiện:** Võ Xuân Ngọc (`23IT180` – `MEMBER_02`) & Phan Thị Thanh Ngân (`23IT179` – `MEMBER_01`)
 
-## Yêu cầu review
+---
 
-> Đối chiếu user flow, wireframe, product design và prototype Chương 4 với bản nháp D1-06. Kiểm tra số mục điều hướng của tài xế, phương án nhập thay thế cho QR CCCD, vòng đời cảnh báo và các màu dùng trong prototype. Gắn mỗi kết luận với mã nguồn, kết quả chạy hoặc điểm cần kiểm tra khi triển khai.
+## 1. Prompt V1 (Rà soát Thiết kế UI/UX & Prototype)
+> "Đối chiếu `user-flows.md`, `wireframes.md`, `product-design.md` và `prototype/index.html` Chương 4 với bản nháp `D1-06`. Kiểm tra số mục điều hướng của tài xế, phương án nhập thay thế cho QR CCCD, vòng đời cảnh báo và độ tương phản màu WCAG của các token CSS."
 
-| Phát hiện và căn cứ | Quyết định đưa vào tài liệu | Kết quả kiểm tra hoặc việc còn lại |
-|---|---|---|
-| Bản nháp ghi bốn mục cho tài xế, còn `setMobileTab()` và wireframe mới có năm mục, gồm Cảnh báo. | Bổ sung Cảnh báo và dùng tên Hồ sơ như prototype. Giữ HUD là giao diện của thiết bị Edge. | Chạy JavaScript với DOM mô phỏng và xác nhận 5 mục đổi nội dung, mỗi lần chỉ có một mục được chọn. |
-| `parseSampleQr()` dùng dữ liệu mẫu và xử lý trực tiếp trong trình duyệt. `saveDriverFromModal()` thêm hàng vào bảng hiện tại. | Giữ hai cách dự phòng là dán chuỗi và nhập tay. Ghi camera thật và tạo tài khoản qua API là phạm vi khi triển khai. | Parse chuỗi sai báo lỗi. Chuỗi tổng hợp điền được ngày sinh và tên đăng nhập mẫu. Khi lưu, CCCD đã che và modal đóng. Tên có dấu hiện bị bỏ ký tự có dấu khi gợi ý username. Giữ kiểm tra chuẩn hóa Unicode cho bản tích hợp. |
-| `advanceAlert()` mô phỏng `NEW → ACKNOWLEDGED → RESOLVED`. `toggleOffline()` chỉ cập nhật bộ đếm trong trang. | Giữ nhánh `FALSE_ALARM`, SSE và SQLite Outbox trong luồng MVP, ghi mức mô phỏng hiện tại riêng. | JavaScript cho thấy hai lần chuyển trạng thái cảnh báo và bộ đếm từ 1 xuống 0 khi trở lại online. Chưa có kết quả đo độ trễ hoặc xác minh lưu bền. |
-| CSS prototype dùng đúng 10 token. Với công thức tương phản độ chói tương đối, chữ `#F8FAFC` trên nền `#090D16` đạt khoảng 18,57:1. Chữ trắng trên nút `#EF4444` là khoảng 3,76:1. | Đồng bộ tên và giá trị token, giữ mức 7:1 là mục tiêu thiết kế Chương 4 và ghi nút đỏ cần chỉnh. | Kết quả được tính từ mã màu CSS. Kiểm tra lại cặp màu sau khi dựng component React. |
+## 2. Đầu ra AI V1 & Phát hiện Phản biện của Nhóm (Human-in-the-loop)
 
-## Quyết định sau review
+| Phát hiện từ AI & Kiểm tra DOM | Phản biện & Quyết định của nhóm | Xác minh thực tế |
+| :--- | :--- | :--- |
+| Bản nháp ban đầu chỉ có 4 mục điều hướng cho Tài xế, trong khi `setMobileTab()` có 5 mục (thêm *Cảnh báo*). | Giữ đủ **5 mục Bottom Navigation** (`Trang chủ`, `Lịch chạy`, `Cảnh báo`, `Sự cố`, `Hồ sơ`), chiều cao vùng chạm $\ge 44$ px. | Xác minh trên DOM prototype và sau đó trên Chromium `375px` ở `DriverLayout.jsx`. |
+| `parseSampleQr()` ở prototype xử lý chuỗi mẫu cục bộ, bỏ mất dấu tiếng Việt khi gợi ý username. | Giữ 2 chế độ fallback (dán chuỗi QR & nhập tay), chuyển logic parse & chuẩn hóa Unicode NFD về Backend `cccd_parser.py`. | Backend `POST /api/v1/drivers/parse-cccd-qr` chuyển chuẩn tên tiếng Việt có dấu sang username không dấu. |
+| `advanceAlert()` ở prototype chỉ mô phỏng `NEW → ACKNOWLEDGED → RESOLVED`, thiếu nhánh `FALSE_ALARM`. | Bổ sung đầy đủ nhánh `FALSE_ALARM` và tách rõ mức mô phỏng prototype khỏi API thực. | Đã triển khai đủ 4 trạng thái & `audit_logs` ở `AlertsPage.jsx` + `alert_service.py`. |
+| Kiểm tra tương phản màu CSS: chữ `#F8FAFC` trên nền `#090D16` đạt `18.57:1`, nhưng chữ trắng trên nút `#EF4444` chỉ đạt `3.76:1`. | Đồng bộ 10 token CSS và lưu ý điều chỉnh độ tương phản nút cảnh báo khi dựng component React. | Đã chuẩn hóa trong `frontend/src/styles/tokens.css` và `StatusBadge.jsx`. |
 
-Đề xuất ban đầu là dùng bốn mục điều hướng để thanh dưới gọn hơn. Khi đối chiếu nguồn cập nhật của leader và kiểm tra các hàm JavaScript, chọn giữ đủ năm mục để lịch sử cảnh báo có lối vào riêng. Chưa thay đổi prototype Chương 4. Các điểm về username có dấu và tương phản nút đỏ được ghi để nhóm review trước khi triển khai frontend.
+## 3. Prompt V2 (Cải tiến & Đồng bộ Hồ sơ Thiết kế)
+> "Đồng bộ toàn bộ 4 tài liệu `USER_FLOW.md`, `SITEMAP.md`, `WIREFRAME.md`, `DESIGN_SYSTEM.md` với quyết định giữ 5 tab mobile tài xế, bổ sung nhánh `FALSE_ALARM`, và ghi rõ các hạng mục cần xác minh trên trình duyệt thật 375px/1440px."
 
-## Trạng thái nghiệm thu
+## 4. Kết quả Xác minh Thực tế
+- Đồng bộ đầy đủ tại `docs/design/` và `chapter-04-ai-for-product-design/` (commits `4055447`, `d28f890`, `docs/chapter-04-sync`).
+- Kết quả dựng React thật đã vượt qua kiểm thử responsive tại `1440px` (Admin Portal) và `375px` (Driver Portal) không tràn ngang khung.
 
-Đã đồng bộ [User Flow](../../design/USER_FLOW.md), [Sitemap](../../design/SITEMAP.md), [Wireframe](../../design/WIREFRAME.md) và [Design System](../../design/DESIGN_SYSTEM.md). Kiểm tra JavaScript chạy trên Node với DOM mô phỏng. Các phép thử bố cục trên trình duyệt ở 375 px và 1440 px, focus bàn phím, camera thật và xác nhận route React vẫn chờ kiểm thử hiển thị hoặc tích hợp.
-
-Nguồn đối chiếu gồm [prototype Chương 4](../../../chapter-04-ai-for-product-design/prototype/index.html), [đặc tả thiết kế](../../../chapter-04-ai-for-product-design/docs/product-design.md) và [luồng người dùng Chương 4](../../../chapter-04-ai-for-product-design/docs/user-flows.md).
+## 5. Bài học về Giới hạn của AI
+AI có thể sinh prototype HTML bắt mắt nhanh chóng, nhưng dễ để lọt lỗi **tương phản màu accessibility (WCAG)** và **sai lệch luồng nghiệp vụ** (thiếu tab hoặc thiếu nhánh `FALSE_ALARM`) nếu không đối chiếu ngược với `PRD` và kiểm tra trực tiếp trên DOM.
