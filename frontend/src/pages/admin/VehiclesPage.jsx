@@ -1,6 +1,7 @@
+import { useResource } from "../../hooks/useResource";
 import { useState } from "react";
 import { api } from "../../services/api";
-import { ActionDialog, button, card, driverOptions, Field, ListStatus, primary, useAdminList } from "./opsShared";
+import { ActionDialog, button, card, driverOptions, Field, ListStatus, primary } from "./opsShared";
 
 const statuses = { ACTIVE: "Hoạt động", MAINTENANCE: "Bảo trì", INACTIVE: "Ngừng hoạt động" };
 
@@ -39,8 +40,8 @@ function VehicleForm({ vehicle, drivers, onClose, onSaved }) {
 }
 
 export default function VehiclesPage() {
-  const vehicles = useAdminList("/vehicles");
-  const drivers = useAdminList("/drivers");
+  const vehicles = useResource("/vehicles");
+  const drivers = useResource("/drivers");
   const [form, setForm] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [notice, setNotice] = useState("");

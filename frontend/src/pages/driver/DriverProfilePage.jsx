@@ -1,6 +1,8 @@
+import ResourceStatus from "../../components/ResourceStatus";
+import { useResource } from "../../hooks/useResource";
 import { useState } from "react";
 import { api } from "../../services/api";
-import { card, DriverPage, field, primaryButton, ResourceStatus, useDriverResource } from "./driverShared";
+import { card, DriverPage, field, primaryButton } from "./driverShared";
 
 function ProfileForm({ profile, onSave }) {
   const [phone, setPhone] = useState(profile.phone || "");
@@ -45,7 +47,7 @@ function ProfileForm({ profile, onSave }) {
 }
 
 export default function DriverProfilePage() {
-  const profile = useDriverResource("/drivers/me");
+  const profile = useResource("/drivers/me");
   return (
     <DriverPage title="Hồ sơ tài xế">
       <ResourceStatus resource={profile} label="hồ sơ" />
@@ -55,7 +57,7 @@ export default function DriverProfilePage() {
             <h2 className="text-lg font-semibold">{profile.data.full_name}</h2>
             <p className="mt-1 text-sm text-muted">Tài khoản {profile.data.username}</p>
           </section>
-          <ProfileForm profile={profile.data} onSave={profile.setData} />
+          <ProfileForm profile={profile.data} onSave={(updated) => profile.setData(() => updated)} />
         </>
       )}
     </DriverPage>

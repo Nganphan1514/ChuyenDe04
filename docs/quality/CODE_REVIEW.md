@@ -2,7 +2,7 @@
 
 > **Phase:** PHASE 7 – Refactoring & Code Review (`P7.1`)  
 > **Phạm vi rà soát (`MEMBER_01`):** `backend/app/` & `edge_core/`  
-> **Phạm vi rà soát (`MEMBER_02`):** `frontend/src/` (cập nhật bổ sung ở task `D5-03`)
+> **Phạm vi rà soát (`MEMBER_02`):** `frontend/src/` (`D5-03 / P7.2`)
 
 ---
 
@@ -25,3 +25,16 @@
 - **High:** 3 (`CR-01`, `CR-02`, `CR-03`) — **Bắt buộc xử lý ở `D5-02`**
 - **Medium:** 3 (`CR-04`, `CR-05`, `CR-06`) — **Xử lý ở `D5-02`**
 - **Low:** 1 (`CR-07`) — **Xử lý ở `D5-02`**
+
+
+## Phát hiện Frontend React (`MEMBER_02`)
+
+Rà soát luồng tải dữ liệu, cập nhật thời gian thực, hiển thị ảnh và thao tác bàn phím trên giao diện Admin và Tài xế.
+
+| Mã | Mức độ | File trước refactor | Phát hiện và ảnh hưởng | Cách xử lý |
+| --- | --- | --- | --- | --- |
+| FE-01 | Trung bình | `opsShared.jsx`, `driverShared.jsx`, `DriversPage.jsx`, `DevicesPage.jsx`, `AlertsPage.jsx` | Nhiều trang tự quản lý GET, tải lại và lỗi. Cảnh báo có thể hiện dữ liệu của bộ lọc trước khi đổi nhanh. | Dùng `useResource` để hủy yêu cầu cũ khi đổi bộ lọc hoặc rời trang, giữ dữ liệu khi làm mới và phòng trùng polling. |
+| FE-02 | Trung bình | `AlertsPage.jsx`, `DashboardPage.jsx`, `DevicesPage.jsx` | Bảng lặp markup. Hộp chi tiết cảnh báo thiếu hành vi bàn phím của hộp thoại và có thể vượt vùng nhìn trên màn hình nhỏ. | Dùng `DataTable` có tên vùng cuộn và tiêu đề cột. Dùng `Modal` với tiêu đề, đóng bằng Escape và giới hạn chiều cao. |
+| FE-03 | Trung bình | `AlertsPage.jsx`, `DashboardPage.jsx`, `DriverAlertsPage.jsx` | Admin tải ảnh cảnh báo bằng token trong URL, trong khi Tài xế dùng header của API. | Dùng chung `AlertSnapshot` với client đã có chức năng làm mới JWT, hiển thị lỗi riêng và giải phóng URL ảnh khi rời trang. |
+| FE-04 | Thấp | `useAlertStream.js`, các trang danh sách Admin và Tài xế | Vòng đời kết nối SSE phụ thuộc vào tham chiếu callback. Nhãn trạng thái và thông báo tải/lỗi/trống cũng được định kiểu nhiều nơi. | Giữ callback mới nhất riêng khỏi vòng đời SSE. Dùng `StatusBadge`, `ResourceStatus` và `EmptyState` trên các màn hình liên quan. |
+| FE-05 | Trung bình | `AlertsPage.jsx` | Sau khi đổi trạng thái, cảnh báo vẫn xuất hiện trong bộ lọc cũ. Người dùng có thể gửi thêm thao tác trong lúc API đang xử lý. | Cập nhật danh sách theo bộ lọc hiện hành, giữ chi tiết bản ghi đã cập nhật và khóa nút khi đang lưu. |

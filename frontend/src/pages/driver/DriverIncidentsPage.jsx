@@ -1,11 +1,13 @@
+import ResourceStatus from "../../components/ResourceStatus";
+import { useResource } from "../../hooks/useResource";
 import { useState } from "react";
 import { api } from "../../services/api";
-import { card, DriverPage, field, formatTime, primaryButton, ResourceStatus, useDriverResource } from "./driverShared";
+import { card, DriverPage, field, formatTime, primaryButton } from "./driverShared";
 
 const statuses = { OPEN: "Đã gửi", IN_PROGRESS: "Đang xử lý", RESOLVED: "Đã xử lý" };
 
 export default function DriverIncidentsPage() {
-  const incidents = useDriverResource("/incidents");
+  const incidents = useResource("/incidents");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -26,7 +28,7 @@ export default function DriverIncidentsPage() {
     setSubmitting(true);
     try {
       await api.post("/incidents", { title, description });
-      incidents.retry();
+      incidents.reload();
       form.reset();
       setMessage("Đã gửi báo cáo sự cố.");
     } catch {

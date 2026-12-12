@@ -52,7 +52,7 @@ export default function AdminLayout() {
         </nav>
         <LogoutButton />
       </aside>
-      <main className="admin-content" id="admin-content">
+      <main className="admin-content" id="admin-content" tabIndex={-1}>
         <Outlet />
       </main>
     </div>

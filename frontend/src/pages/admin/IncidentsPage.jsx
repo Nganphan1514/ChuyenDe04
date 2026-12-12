@@ -1,12 +1,13 @@
+import { useResource } from "../../hooks/useResource";
 import { useState } from "react";
 import { api } from "../../services/api";
 import { formatTime } from "../../services/fleetTime";
-import { ActionDialog, button, card, Field, ListStatus, useAdminList } from "./opsShared";
+import { ActionDialog, button, card, Field, ListStatus } from "./opsShared";
 
 const statuses = { OPEN: "Mới báo cáo", IN_PROGRESS: "Đang xử lý", RESOLVED: "Đã xử lý" };
 
 export default function IncidentsPage() {
-  const incidents = useAdminList("/incidents");
+  const incidents = useResource("/incidents");
   const [responding, setResponding] = useState(null);
   const [notice, setNotice] = useState("");
 

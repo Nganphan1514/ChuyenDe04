@@ -1,8 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAlertStream } from "../../hooks/useAlertStream";
 
-import { useAuth } from "../../context/AuthContext";
-import { api, API_BASE } from "../../services/api";
+import AlertSnapshot from "../../components/AlertSnapshot";
+import DataTable from "../../components/DataTable";
+import ResourceStatus from "../../components/ResourceStatus";
+import StatusBadge from "../../components/StatusBadge";
+import { api } from "../../services/api";
+import { formatTime } from "../../services/fleetTime";
 
 function playAlertBeep() {
   try {
@@ -30,22 +34,27 @@ export default function DashboardPage() {
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const { accessToken: token } = useAuth();
-
-  const loadOverview = useCallback(async () => {
-    try {
-      const [alertsResult, devicesResult] = await Promise.allSettled([api.get("/alerts"), api.get("/devices")]);
-      if (alertsResult.status === "fulfilled") setAlerts(alertsResult.value.data);
-      if (devicesResult.status === "fulfilled") setDevices(devicesResult.value.data);
-      setError(alertsResult.status === "rejected" || devicesResult.status === "rejected");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.allSettled([api.get("/alerts", { signal }), api.get("/devices", { signal })])
+      .then(([alertsResult, devicesResult]) => {
+        if (signal.aborted) return;
+        if (alertsResult.status === "fulfilled") setAlerts(alertsResult.value.data);
+        if (devicesResult.status === "fulfilled") setDevices(devicesResult.value.data);
+        setError(alertsResult.status === "rejected" || devicesResult.status === "rejected");
+        setLoading(false);
+      });
+    return () => controller.abort();
+  }, [revision]);
+
+  function reload() {
+    setError(false);
+    setLoading(true);
+    setRevision((value) => value + 1);
+  }
 
   const handleAlertCreated = useCallback((alert) => {
     setAlerts((prev) => [alert, ...prev.filter((a) => a.id !== alert.id)]);
@@ -67,7 +76,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 text-slate-100">
-      {error && <p className="text-red-300" role="alert">Không thể tải đầy đủ dữ liệu tổng quan.</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Trung tâm Điều hành Đội xe (Live SSE)</h1>
@@ -110,64 +118,38 @@ export default function DashboardPage() {
       {/* Live Alerts Table */}
       <div className="rounded-xl border border-slate-800 bg-[#101726] p-5">
         <h2 className="mb-3 text-lg font-semibold">Cảnh báo mới nhất</h2>
-        {loading ? (
-          <p className="text-sm text-slate-400">Đang tải dữ liệu...</p>
-        ) : alerts.length === 0 ? (
-          <p className="text-sm text-slate-400">Chưa có cảnh báo nào được ghi nhận.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                <tr>
-                  <th className="py-2.5 pr-3">Thời gian</th>
-                  <th className="py-2.5 pr-3">Xe</th>
-                  <th className="py-2.5 pr-3">Tài xế</th>
-                  <th className="py-2.5 pr-3">Loại</th>
-                  <th className="py-2.5 pr-3">PERCLOS</th>
-                  <th className="py-2.5">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70">
-                {alerts.slice(0, 10).map((alert) => (
-                  <tr key={alert.id} className="hover:bg-slate-900/50">
-                    <td className="py-2.5 pr-3 text-slate-300">
-                      {new Date(alert.occurred_at).toLocaleString("vi-VN")}
-                    </td>
-                    <td className="py-2.5 pr-3 font-medium">{alert.license_plate || alert.device_code || "—"}</td>
-                    <td className="py-2.5 pr-3">{alert.driver_name || "Chưa gán"}</td>
-                    <td className="py-2.5 pr-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          alert.alert_type === "DROWSY"
-                            ? "bg-red-500/20 text-red-400"
-                            : "bg-amber-500/20 text-amber-300"
-                        }`}
-                      >
-                        {alert.alert_type}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 font-mono">
-                      {alert.perclos_value != null ? `${(alert.perclos_value * 100).toFixed(1)}%` : "—"}
-                    </td>
-                    <td className="py-2.5">
-                      <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold">
-                        {alert.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <ResourceStatus resource={{ data: loading ? null : alerts, error, reload }}
+          label="đầy đủ dữ liệu tổng quan" emptyMessage="Chưa có cảnh báo nào được ghi nhận." />
+        {alerts.length > 0 && (
+          <DataTable label="Cảnh báo mới nhất" columns={["Thời gian", "Xe", "Tài xế", "Loại", "PERCLOS", "Trạng thái"]}>
+            {alerts.slice(0, 10).map((alert) => (
+              <tr key={alert.id} className="hover:bg-slate-900/50">
+                <td className="py-2.5 pr-3 text-slate-300">
+                  {formatTime(alert.occurred_at)}
+                </td>
+                <td className="py-2.5 pr-3 font-medium">{alert.license_plate || alert.device_code || "—"}</td>
+                <td className="py-2.5 pr-3">{alert.driver_name || "Chưa gán"}</td>
+                <td className="py-2.5 pr-3">
+                  <StatusBadge status={alert.alert_type} tone={alert.alert_type === "DROWSY" ? "danger" : "warning"} />
+                </td>
+                <td className="py-2.5 pr-3 font-mono">
+                  {alert.perclos_value != null ? `${(alert.perclos_value * 100).toFixed(1)}%` : "—"}
+                </td>
+                <td className="py-2.5">
+                  <StatusBadge status={alert.status} />
+                </td>
+              </tr>
+            ))}
+          </DataTable>
         )}
       </div>
 
       {/* Live SSE Toast Popup */}
       {latestAlert && (
-        <div className="fixed bottom-5 right-5 z-50 w-96 max-w-[92vw] rounded-xl border border-red-500 bg-[#1B0F14] p-4 shadow-2xl">
+        <div className="fixed inset-x-3 bottom-3 z-50 max-h-[80dvh] overflow-y-auto sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-96 rounded-xl border border-red-500 bg-[#1B0F14] p-4 shadow-2xl">
           <div className="flex items-start justify-between gap-2">
-            <div className="font-bold text-red-400">🚨 CẢNH BÁO REALTIME — {latestAlert.alert_type}</div>
-            <button onClick={dismissLatestAlert} className="text-xs text-slate-400 hover:text-white">
+            <div role="alert" className="font-bold text-red-400">🚨 CẢNH BÁO REALTIME — {latestAlert.alert_type}</div>
+            <button type="button" onClick={dismissLatestAlert} className="min-h-11 shrink-0 px-2 text-xs text-slate-400 hover:text-white">
               Đóng
             </button>
           </div>
@@ -176,11 +158,7 @@ export default function DashboardPage() {
             {latestAlert.driver_name || "Chưa gán"} • EAR: {latestAlert.ear_value ?? "—"}
           </p>
           {latestAlert.snapshot_path && (
-            <img
-              src={`${API_BASE}/snapshots/${latestAlert.snapshot_path}?token=${encodeURIComponent(token)}`}
-              alt="Violation snapshot"
-              className="mt-3 max-h-40 w-full rounded-lg border border-slate-700 object-cover"
-            />
+            <AlertSnapshot key={latestAlert.snapshot_path} filename={latestAlert.snapshot_path} />
           )}
         </div>
       )}
