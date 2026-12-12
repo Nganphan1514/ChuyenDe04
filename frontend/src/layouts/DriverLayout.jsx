@@ -21,7 +21,7 @@ export default function DriverLayout() {
         </Link>
         <LogoutButton />
       </header>
-      <main className="driver-content" id="driver-content">
+      <main className="driver-content" id="driver-content" tabIndex={-1}>
         <Outlet />
       </main>
       <nav className="driver-nav" aria-label="Điều hướng tài xế">

@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import ResourceStatus from "../../components/ResourceStatus";
+import StatusBadge from "../../components/StatusBadge";
+import { useResource } from "../../hooks/useResource";
+import { useState } from "react";
 import { QrCode } from "lucide-react";
-import AdminDialog from "../../components/AdminDialog";
+import Modal from "../../components/Modal";
 import QrCccdScannerModal from "../../components/QrCccdScannerModal";
 import { api } from "../../services/api";
 
@@ -126,7 +129,7 @@ function NotificationDialog({ driver, onClose, onSent }) {
   }
 
   return (
-    <AdminDialog title={`Gửi thông báo cho ${driver.full_name}`} onClose={() => { if (!pending) onClose(); }}>
+    <Modal title={`Gửi thông báo cho ${driver.full_name}`} onClose={onClose} closeDisabled={pending}>
       <form className="space-y-3" onSubmit={send}>
         <label className="block text-sm">
           Tiêu đề
@@ -139,31 +142,17 @@ function NotificationDialog({ driver, onClose, onSent }) {
         {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
         <button type="submit" className={primary} disabled={pending}>{pending ? "Đang gửi…" : "Gửi thông báo"}</button>
       </form>
-    </AdminDialog>
+    </Modal>
   );
 }
 
 export default function DriversPage() {
-  const [drivers, setDrivers] = useState(null);
-  const [revision, setRevision] = useState(0);
-  const [loadError, setLoadError] = useState(false);
+  const resource = useResource("/drivers");
+  const { data: drivers, setData: setDrivers, reload } = resource;
   const [createOpen, setCreateOpen] = useState(false);
   const [recipient, setRecipient] = useState(null);
   const [pendingId, setPendingId] = useState(null);
   const [notice, setNotice] = useState(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api.get("/drivers", { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setDrivers(data); })
-      .catch(() => { if (!controller.signal.aborted) setLoadError(true); });
-    return () => controller.abort();
-  }, [revision]);
-
-  function reload() {
-    setLoadError(false);
-    setRevision((value) => value + 1);
-  }
 
   async function toggle(driver) {
     setPendingId(driver.id);
@@ -191,14 +180,7 @@ export default function DriversPage() {
         setNotice({ text: "Đã tạo tài khoản tài xế." });
         reload();
       }} />}
-      {loadError && (
-        <div className={card}>
-          <p className="mb-2 text-red-300" role="alert">Không thể tải danh sách tài xế.</p>
-          <button type="button" className={button} onClick={reload}>Thử lại</button>
-        </div>
-      )}
-      {drivers === null && !loadError && <p role="status" className="text-muted">Đang tải danh sách tài xế…</p>}
-      {drivers?.length === 0 && <p className={card}>Chưa có tài xế.</p>}
+      <ResourceStatus resource={resource} label="danh sách tài xế" emptyMessage="Chưa có tài xế." />
       <ul className="grid gap-3 xl:grid-cols-2">
         {drivers?.map((driver) => (
           <li key={driver.id} className={`${card} min-w-0 break-words`}>
@@ -207,9 +189,9 @@ export default function DriversPage() {
                 <h2 className="font-semibold">{driver.full_name}</h2>
                 <p className="mt-1 text-sm text-muted">{driver.username}</p>
               </div>
-              <span className={`rounded-full px-2.5 py-1 text-xs ${driver.is_active ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-600/30 text-slate-300"}`}>
+              <StatusBadge tone={driver.is_active ? "success" : "neutral"}>
                 {driver.is_active ? "Hoạt động" : "Đã khóa"}
-              </span>
+              </StatusBadge>
             </div>
             <p className="mt-3 text-sm text-muted">CCCD {driver.cccd_number}</p>
             <div className="mt-3 flex flex-wrap gap-2">

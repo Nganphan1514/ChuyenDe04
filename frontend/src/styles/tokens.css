@@ -93,7 +93,6 @@
 .admin-nav a[aria-current="page"] { border-color: var(--border-subtle); background: var(--surface-deep); color: var(--text-primary); }
 .admin-nav a[aria-current="page"] svg { color: var(--accent-cyan); }
 .admin-content { padding: 16px; min-width: 0; overflow-wrap: anywhere; }
-.admin-content:has(table) { overflow-x: auto; }
 
 .driver-shell { max-width: 48rem; margin-inline: auto; }
 .driver-header {

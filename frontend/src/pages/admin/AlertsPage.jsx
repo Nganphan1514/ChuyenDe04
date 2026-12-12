@@ -1,49 +1,42 @@
-import React, { useCallback, useEffect, useState } from "react";
-
-import { useAuth } from "../../context/AuthContext";
-import { api, API_BASE } from "../../services/api";
-
-const STATUS_BADGE = {
-  NEW: "bg-red-500/20 text-red-400 border border-red-500/40",
-  ACKNOWLEDGED: "bg-amber-500/20 text-amber-300 border border-amber-500/40",
-  RESOLVED: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40",
-  FALSE_ALARM: "bg-slate-600/30 text-slate-300 border border-slate-600",
-};
+import { useMemo, useState } from "react";
+import AlertSnapshot from "../../components/AlertSnapshot";
+import DataTable from "../../components/DataTable";
+import EmptyState from "../../components/EmptyState";
+import Modal from "../../components/Modal";
+import ResourceStatus from "../../components/ResourceStatus";
+import StatusBadge from "../../components/StatusBadge";
+import { useResource } from "../../hooks/useResource";
+import { api } from "../../services/api";
+import { formatTime } from "../../services/fleetTime";
 
 export default function AlertsPage() {
-  const [alerts, setAlerts] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedAlert, setSelectedAlert] = useState(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const { accessToken: token } = useAuth();
-
-  const fetchAlerts = useCallback(async () => {
-    try {
-      const { data } = await api.get("/alerts", { params: { status: statusFilter || undefined } });
-      setAlerts(data);
-    } catch {
-      setError("Không thể tải danh sách cảnh báo.");
-    }
-  }, [statusFilter]);
-
-  useEffect(() => {
-    fetchAlerts();
-  }, [fetchAlerts]);
+  const [pending, setPending] = useState(false);
+  const params = useMemo(() => ({ status: statusFilter || undefined }), [statusFilter]);
+  const alerts = useResource("/alerts", { params });
 
   const handleTransition = async (alertId, targetStatus) => {
+    if (pending) return;
     setError("");
+    setPending(true);
     try {
       const { data: updated } = await api.patch(`/alerts/${alertId}/status`, {
         status: targetStatus,
         resolution_note: note || undefined,
       });
-      setAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      alerts.setData((items) => items
+        .map((item) => item.id === updated.id ? updated : item)
+        .filter((item) => !statusFilter || item.status === statusFilter));
       setSelectedAlert(updated);
       setNote("");
     } catch (requestError) {
       const detail = requestError.response?.data?.detail;
       setError(typeof detail === "string" ? detail : "Không thể cập nhật trạng thái cảnh báo");
+    } finally {
+      setPending(false);
     }
   };
 
@@ -58,8 +51,10 @@ export default function AlertsPage() {
           {["", "NEW", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM"].map((st) => (
             <button
               key={st || "ALL"}
+              type="button"
+              aria-pressed={statusFilter === st}
               onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold ${
                 statusFilter === st
                   ? "bg-cyan-500 text-slate-950"
                   : "border border-slate-700 bg-[#101726] text-slate-300"
@@ -71,29 +66,14 @@ export default function AlertsPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-sm text-red-300">
-          {error}
-        </div>
-      )}
-
-      <div className="rounded-xl border border-slate-800 bg-[#101726] p-4 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-            <tr>
-              <th className="py-2.5 pr-3">Thời gian</th>
-              <th className="py-2.5 pr-3">Xe / Tài xế</th>
-              <th className="py-2.5 pr-3">Loại</th>
-              <th className="py-2.5 pr-3">Chỉ số</th>
-              <th className="py-2.5 pr-3">Trạng thái</th>
-              <th className="py-2.5">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800/70">
-            {alerts.map((a) => (
+      <ResourceStatus resource={alerts} label="danh sách cảnh báo" emptyMessage="Chưa có cảnh báo phù hợp." />
+      {alerts.data?.length > 0 && (
+        <div className="rounded-xl border border-line bg-card">
+          <DataTable label="Danh sách cảnh báo" columns={["Thời gian", "Xe / Tài xế", "Loại", "Chỉ số", "Trạng thái", "Thao tác"]}>
+            {alerts.data.map((a) => (
               <tr key={a.id} className="hover:bg-slate-900/40">
                 <td className="py-2.5 pr-3 text-slate-300">
-                  {new Date(a.occurred_at).toLocaleString("vi-VN")}
+                  {formatTime(a.occurred_at)}
                 </td>
                 <td className="py-2.5 pr-3">
                   <div className="font-semibold">{a.license_plate || a.device_code || "—"}</div>
@@ -105,73 +85,63 @@ export default function AlertsPage() {
                   {a.perclos_value != null ? `${(a.perclos_value * 100).toFixed(0)}%` : "—"}
                 </td>
                 <td className="py-2.5 pr-3">
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_BADGE[a.status] || ""}`}>
-                    {a.status}
-                  </span>
+                  <StatusBadge status={a.status} />
                 </td>
                 <td className="py-2.5">
                   <button
+                    type="button"
                     onClick={() => {
+                      setError("");
                       setSelectedAlert(a);
                       setNote(a.resolution_note || "");
                     }}
-                    className="rounded-lg bg-cyan-500/20 px-3 py-1 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/30"
+                    className="min-h-11 rounded-lg bg-cyan-500/20 px-3 py-1 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/30"
                   >
                     Chi tiết / Xử lý
                   </button>
                 </td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </DataTable>
+        </div>
+      )}
 
-      {/* Modal xem Snapshot & chuyển trạng thái */}
       {selectedAlert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-slate-700 bg-[#0F172A] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Chi tiết Cảnh báo #{selectedAlert.id}</h2>
-              <button onClick={() => setSelectedAlert(null)} className="text-sm text-slate-400 hover:text-white">
-                Đóng
-              </button>
-            </div>
-
+        <Modal title={"Chi tiết Cảnh báo #" + selectedAlert.id} onClose={() => setSelectedAlert(null)} closeDisabled={pending}>
+          <div className="space-y-4">
             {selectedAlert.snapshot_path ? (
-              <img
-                src={`${API_BASE}/snapshots/${selectedAlert.snapshot_path}?token=${encodeURIComponent(token)}`}
-                alt="Snapshot"
-                className="max-h-64 w-full rounded-xl border border-slate-700 object-contain bg-black"
-              />
+              <AlertSnapshot key={selectedAlert.snapshot_path} filename={selectedAlert.snapshot_path} />
             ) : (
-              <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 text-center text-xs text-slate-400">
-                Không có ảnh snapshot đính kèm
-              </div>
+              <EmptyState>Không có ảnh đính kèm.</EmptyState>
             )}
 
-            <div className="grid grid-cols-2 gap-2 text-xs text-slate-300">
+            <div className="grid gap-2 text-xs text-slate-300 sm:grid-cols-2">
               <div>Loại: <strong>{selectedAlert.alert_type}</strong></div>
               <div>Trạng thái: <strong>{selectedAlert.status}</strong></div>
               <div>EAR: {selectedAlert.ear_value ?? "—"} | MAR: {selectedAlert.mar_value ?? "—"}</div>
               <div>Pitch: {selectedAlert.head_pitch ?? "—"}° | Yaw: {selectedAlert.head_yaw ?? "—"}°</div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs text-slate-400">Ghi chú xử lý (lưu audit_logs)</label>
+            <label className="block text-sm text-muted">
+              Ghi chú xử lý (lưu audit_logs)
               <textarea
+                disabled={pending}
                 rows={2}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Ví dụ: Đã gọi nhắc tài xế tấp vào trạm dừng nghỉ..."
-                className="w-full rounded-lg border border-slate-700 bg-[#090D16] p-2 text-sm text-slate-100"
+                className="mt-1 block w-full rounded-lg border border-line bg-modal p-2 text-base text-ink"
               />
-            </div>
+            </label>
+            {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
 
             <div className="flex flex-wrap justify-end gap-2">
               {selectedAlert.status === "NEW" && (
                 <button
+                  type="button"
+                  disabled={pending}
                   onClick={() => handleTransition(selectedAlert.id, "ACKNOWLEDGED")}
-                  className="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950"
+                  className="min-h-11 rounded-lg disabled:opacity-60 bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950"
                 >
                   Xác nhận (ACK)
                 </button>
@@ -179,14 +149,18 @@ export default function AlertsPage() {
               {(selectedAlert.status === "NEW" || selectedAlert.status === "ACKNOWLEDGED") && (
                 <>
                   <button
+                    type="button"
+                    disabled={pending}
                     onClick={() => handleTransition(selectedAlert.id, "RESOLVED")}
-                    className="rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950"
+                    className="min-h-11 rounded-lg disabled:opacity-60 bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950"
                   >
                     Đã xử lý (RESOLVED)
                   </button>
                   <button
+                    type="button"
+                    disabled={pending}
                     onClick={() => handleTransition(selectedAlert.id, "FALSE_ALARM")}
-                    className="rounded-lg border border-slate-600 px-3.5 py-2 text-xs font-semibold text-slate-200"
+                    className="min-h-11 rounded-lg disabled:opacity-60 border border-slate-600 px-3.5 py-2 text-xs font-semibold text-slate-200"
                   >
                     Báo giả (FALSE_ALARM)
                   </button>
@@ -194,7 +168,7 @@ export default function AlertsPage() {
               )}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

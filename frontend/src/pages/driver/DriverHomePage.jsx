@@ -1,13 +1,15 @@
+import ResourceStatus from "../../components/ResourceStatus";
+import { useResource } from "../../hooks/useResource";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import { button, card, DriverPage, formatTime, ResourceStatus, ScheduleDetails, timestamp, useDriverResource } from "./driverShared";
+import { button, card, DriverPage, formatTime, ScheduleDetails, timestamp } from "./driverShared";
 
 export default function DriverHomePage() {
   const { user } = useAuth();
-  const schedules = useDriverResource("/schedules/me");
-  const notifications = useDriverResource("/notifications/me");
+  const schedules = useResource("/schedules/me");
+  const notifications = useResource("/notifications/me");
   const [readingId, setReadingId] = useState(null);
   const [readError, setReadError] = useState(null);
   const now = Date.now();

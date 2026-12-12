@@ -19,4 +19,18 @@
 
 ---
 
-*(Phần Refactoring Frontend React của `MEMBER_02` sẽ được bổ sung tiếp tại task `D5-03`.)*
+## Nhật ký Refactoring — Frontend React (`MEMBER_02`)
+
+| Mã | Trước | Sau |
+| --- | --- | --- |
+| FE-01 | Mỗi trang có effect riêng cho GET, tải lại và lỗi. | `useResource` dùng chung cho danh sách Admin, thông tin Tài xế, bộ lọc cảnh báo và polling thiết bị. Tự hủy yêu cầu khi đổi truy vấn hoặc rời trang. |
+| FE-02 | Ba bảng Admin lặp phần tiêu đề và khung cuộn. Hộp xem cảnh báo dùng lớp phủ tùy chỉnh. | `DataTable` dùng chung ở Tổng quan, Cảnh báo và Thiết bị. Các hộp thoại dùng `Modal`, giữ hành vi focus của dialog native và có thể cuộn nội dung dài. |
+| FE-03 | Hai cách gọi API ảnh, với token nằm trong URL ảnh ở Admin. | `AlertSnapshot` dùng API Axios có xác thực, hiển thị trạng thái tải và thử lại khi lỗi trên cả hai cổng. |
+| FE-04 | Callback có thể khiến EventSource kết nối lại. Bảng và thẻ tự hiển thị trạng thái theo từng trang. | `useAlertStream` giữ kết nối theo token và gọi callback mới nhất. Các màn hình chia sẻ `StatusBadge`, `ResourceStatus` và `EmptyState`. |
+| FE-05 | Cập nhật một hàng tại chỗ dù hàng không còn khớp bộ lọc. | Loại hàng khỏi bộ lọc cũ sau khi API lưu kết quả. Hiển thị lỗi ngay trong hộp chi tiết và ngăn gửi lặp khi đang lưu. |
+
+### Kiểm chứng
+
+- Chạy `npm --prefix frontend run build` trên nhánh xuất phát từ `main` tại commit `c2c5d98`.
+- Chạy smoke test với FastAPI và SQLite tạm cho luồng thử lại, đổi bộ lọc nhanh, ảnh có xác thực, cập nhật trạng thái cảnh báo, làm mới thiết bị và các trang Tài xế. Kiểm tra lại luồng xe, lịch chạy và phản hồi sự cố. Sự kiện SSE được mô phỏng ở trình duyệt để kiểm tra cập nhật bảng, thông báo và đóng kết nối khi rời trang.
+- Kiểm tra trang Cảnh báo trên Chromium ở 320, 640, 1024 và 1440 px. Xác nhận bố cục chuyển đúng breakpoint, bảng có vùng cuộn riêng và hộp chi tiết nằm trong khung nhìn.

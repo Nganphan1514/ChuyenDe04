@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../services/api";
-import AdminDialog from "./AdminDialog";
+import Modal from "./Modal";
 
 const sample = "000000000001||Nguyễn Văn Mẫu|15051995|Nam|Đà Nẵng|10012022";
 const button = "min-h-11 rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-modal disabled:opacity-60";
@@ -103,7 +103,7 @@ export default function QrCccdScannerModal({ onClose, onParsed }) {
   }
 
   return (
-    <AdminDialog title="Quét QR CCCD" onClose={onClose}>
+    <Modal title="Quét QR CCCD" onClose={onClose}>
       <div className="space-y-3">
         {camera === "idle" && <button type="button" className={button} onClick={startCamera}>Mở camera</button>}
         {camera === "starting" && <p role="status" className="text-sm text-muted">Đang mở camera…</p>}
@@ -125,6 +125,6 @@ export default function QrCccdScannerModal({ onClose, onParsed }) {
           </div>
         </form>
       </div>
-    </AdminDialog>
+    </Modal>
   );
 }

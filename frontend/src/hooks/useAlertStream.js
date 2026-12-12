@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../context/AuthContext";
 import { api, API_BASE } from "../services/api";
@@ -11,6 +11,12 @@ export function useAlertStream({ onAlertCreated, onAlertUpdated } = {}) {
   const [connected, setConnected] = useState(false);
   const [latestAlert, setLatestAlert] = useState(null);
   const { accessToken } = useAuth();
+
+  const handlers = useRef(null);
+
+  useEffect(() => {
+    handlers.current = { onAlertCreated, onAlertUpdated };
+  }, [onAlertCreated, onAlertUpdated]);
 
   useEffect(() => {
     if (!accessToken) {
@@ -29,7 +35,7 @@ export function useAlertStream({ onAlertCreated, onAlertUpdated } = {}) {
       try {
         const alert = JSON.parse(event.data);
         setLatestAlert(alert);
-        if (onAlertCreated) onAlertCreated(alert);
+        handlers.current?.onAlertCreated?.(alert);
       } catch {
         // Ignore malformed frame
       }
@@ -38,7 +44,7 @@ export function useAlertStream({ onAlertCreated, onAlertUpdated } = {}) {
     eventSource.addEventListener("alert_updated", (event) => {
       try {
         const alert = JSON.parse(event.data);
-        if (onAlertUpdated) onAlertUpdated(alert);
+        handlers.current?.onAlertUpdated?.(alert);
       } catch {
         // Ignore malformed frame
       }
@@ -56,7 +62,7 @@ export function useAlertStream({ onAlertCreated, onAlertUpdated } = {}) {
       eventSource.close();
       setConnected(false);
     };
-  }, [accessToken, onAlertCreated, onAlertUpdated]);
+  }, [accessToken]);
 
   return { connected, latestAlert, dismissLatestAlert: () => setLatestAlert(null) };
 }

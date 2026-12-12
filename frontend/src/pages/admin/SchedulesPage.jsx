@@ -1,7 +1,8 @@
+import { useResource } from "../../hooks/useResource";
 import { useState } from "react";
 import { api } from "../../services/api";
 import { formatTime, fromScheduleField, toScheduleField } from "../../services/fleetTime";
-import { ActionDialog, button, card, driverOptions, Field, ListStatus, primary, useAdminList } from "./opsShared";
+import { ActionDialog, button, card, driverOptions, Field, ListStatus, primary } from "./opsShared";
 
 const statuses = { SCHEDULED: "Đã lên lịch", IN_PROGRESS: "Đang chạy", COMPLETED: "Đã hoàn thành", CANCELLED: "Đã hủy" };
 
@@ -42,9 +43,9 @@ function ScheduleForm({ schedule, drivers, vehicles, onClose, onSaved }) {
 }
 
 export default function SchedulesPage() {
-  const schedules = useAdminList("/schedules");
-  const drivers = useAdminList("/drivers");
-  const vehicles = useAdminList("/vehicles");
+  const schedules = useResource("/schedules");
+  const drivers = useResource("/drivers");
+  const vehicles = useResource("/vehicles");
   const canSchedule = Boolean(drivers.data?.length && vehicles.data?.length);
   const [form, setForm] = useState(null);
   const [cancelling, setCancelling] = useState(null);
