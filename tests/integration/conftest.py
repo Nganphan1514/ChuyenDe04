@@ -16,12 +16,14 @@ from backend.app.core.security import hash_device_key, hash_password
 from backend.app.main import create_app
 from backend.app.models.fleet import CameraDevice, Vehicle
 from backend.app.models.user import Driver, User
+from backend.app.services.auth_service import login_rate_limiter
 
 TEST_DEVICE_KEY = "sa_dev_test_integration_key_001"
 
 
 @pytest.fixture()
 def test_env(tmp_path: Path, monkeypatch):
+    login_rate_limiter.reset_all()
     snap_dir = tmp_path / "snapshots"
     snap_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("SNAPSHOT_STORAGE_DIR", str(snap_dir))

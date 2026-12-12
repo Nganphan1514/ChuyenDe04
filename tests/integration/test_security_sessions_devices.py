@@ -4,12 +4,12 @@ import threading
 
 from backend.app.services.auth_service import login_rate_limiter
 from backend.app.services.sse_manager import SSEManager
-from tests.integration.conftest import login_as
+from tests.integration.conftest import login_token
 
 
-def test_change_password_revokes_old_token_and_rate_limiter(client, seeded_data):
-    login_rate_limiter.reset_all()
-    driver_token = login_as(client, "driver01", "Driver@123")
+def test_change_password_revokes_old_token_and_rate_limiter(test_env):
+    client = test_env["client"]
+    driver_token = login_token(client, "driver01", "Driver@123")
     headers = {"Authorization": f"Bearer {driver_token}"}
 
     # Wrong current password rejected
@@ -43,10 +43,11 @@ def test_change_password_revokes_old_token_and_rate_limiter(client, seeded_data)
     login_rate_limiter.reset_all()
 
 
-def test_devices_crud_notifications_history_and_driving_sessions(client, seeded_data):
-    login_rate_limiter.reset_all()
-    admin_headers = {"Authorization": f"Bearer {login_as(client, 'admin', 'Admin@123')}"}
-    driver_headers = {"Authorization": f"Bearer {login_as(client, 'driver01', 'Driver@123')}"}
+def test_devices_crud_notifications_history_and_driving_sessions(test_env):
+    client = test_env["client"]
+    ids = test_env["ids"]
+    admin_headers = {"Authorization": f"Bearer {login_token(client, 'admin', 'Admin@123')}"}
+    driver_headers = {"Authorization": f"Bearer {login_token(client, 'driver01', 'Driver@123')}"}
 
     # Register, update, and delete camera device
     created = client.post("/api/v1/devices", json={"device_code": "CAM-99"}, headers=admin_headers)
@@ -61,11 +62,15 @@ def test_devices_crud_notifications_history_and_driving_sessions(client, seeded_
     deleted = client.delete(f"/api/v1/devices/{dev_id}", headers=admin_headers)
     assert deleted.status_code == 204
 
+    # Lookup driver01 user_id via /api/v1/drivers
+    drivers = client.get("/api/v1/drivers", headers=admin_headers).json()
+    d1_user_id = next(d["user_id"] for d in drivers if d["id"] == ids["d1_id"])
+
     # Admin notification history
     sent = client.post(
         "/api/v1/notifications",
         json={
-            "recipient_user_id": seeded_data["driver_user_id"],
+            "recipient_user_id": d1_user_id,
             "title": "Nhắc nghỉ giữa ca",
             "message": "Vui lòng dừng nghỉ tại trạm Hải Vân.",
         },
@@ -81,8 +86,8 @@ def test_devices_crud_notifications_history_and_driving_sessions(client, seeded_
     started = client.post(
         "/api/v1/sessions/start",
         json={
-            "driver_id": seeded_data["driver_id"],
-            "vehicle_id": seeded_data["vehicle_id"],
+            "driver_id": ids["d1_id"],
+            "vehicle_id": ids["v1_id"],
             "calibrated_ear_base": 0.31,
         },
         headers=admin_headers,
@@ -94,7 +99,7 @@ def test_devices_crud_notifications_history_and_driving_sessions(client, seeded_
     # Duplicate active session on same vehicle rejected (409)
     dup = client.post(
         "/api/v1/sessions/start",
-        json={"driver_id": seeded_data["driver_id"], "vehicle_id": seeded_data["vehicle_id"]},
+        json={"driver_id": ids["d1_id"], "vehicle_id": ids["v1_id"]},
         headers=admin_headers,
     )
     assert dup.status_code == 409
