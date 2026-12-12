@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from backend.app.api.deps import (
     get_current_driver,
-    get_current_user_or_query_token,
     require_role,
     verify_edge_device,
 )
@@ -119,10 +118,8 @@ def patch_alert_status(
 
 @router.get("/events/stream")
 async def stream_alert_events(
-    current_user: User = Depends(get_current_user_or_query_token),
+    _: User = Depends(require_role("ADMIN")),
 ):
-    if current_user.role != "ADMIN":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required for SSE stream")
     queue = sse_manager.subscribe()
     return StreamingResponse(
         sse_manager.event_stream(queue),

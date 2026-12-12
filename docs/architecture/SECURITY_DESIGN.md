@@ -15,6 +15,7 @@
   - Mỗi request được bảo vệ đều truy vấn `users` theo `sub` để kiểm tra `user.is_active == True` và `user.token_version == payload["tv"]`.
   - Khi người dùng `POST /auth/logout` hoặc `ADMIN` khóa tài khoản → tăng `token_version += 1` (và/hoặc đặt `is_active = False`). Mọi token cũ bị chặn `401` ngay lập tức.
   - **Fail-Closed Guarantee:** Nếu có bất kỳ ngoại lệ DB/giải mã nào xảy ra trong dependency xác thực → bắt buộc raise `HTTPException(401)`, tuyệt đối không trả về `True`.
+  - **No JWT in URL (SSE & Snapshots):** Toàn bộ endpoint bảo vệ bao gồm `GET /api/v1/events/stream` (SSE) và `GET /api/v1/snapshots/{filename}` chỉ chấp nhận header `Authorization: Bearer <jwt>` (Frontend dùng `fetch()` streaming cho SSE và `axios` blob cho ảnh snapshot), loại bỏ hoàn toàn nguy cơ lộ JWT trong access log Nginx/Uvicorn, proxy log và lịch sử trình duyệt.
 
 ---
 

@@ -59,7 +59,7 @@
 | `GET` | `/alerts` | `ADMIN` | Danh sách cảnh báo, lọc theo `status` (`NEW`/`ACKNOWLEDGED`/`RESOLVED`/`FALSE_ALARM`), `alert_type`, `driver_id`. |
 | `GET` | `/alerts/me` | `DRIVER` | Lịch sử cảnh báo của riêng tài xế đăng nhập (IDOR-safe). |
 | `PATCH` | `/alerts/{id}/status` | `ADMIN` | Req: `{"status": "ACKNOWLEDGED\|RESOLVED\|FALSE_ALARM", "resolution_note": "..."}` → Kiểm tra chuyển trạng thái hợp lệ + ghi `audit_logs`. |
-| `GET` | `/events/stream` | `ADMIN` (JWT qua header hoặc query `?token=...`) | **Server-Sent Events (`text/event-stream`)** đẩy JSON sự kiện cảnh báo mới ngay khi có `POST /internal/alerts`. |
+| `GET` | `/events/stream` | `ADMIN` (`Authorization: Bearer` header) | **Server-Sent Events (`text/event-stream`)** đẩy JSON sự kiện cảnh báo mới ngay khi có `POST /internal/alerts`. Client dùng `fetch()` streaming kèm `Authorization: Bearer` (tuyệt đối không truyền JWT qua URL query `?token=`). |
 | `GET` | `/snapshots/{filename}` | `ADMIN` / Owner `DRIVER` | Trả file JPEG nếu user là `ADMIN` hoặc đúng `DRIVER` sở hữu cảnh báo gắn với `filename`. Chặn `../` (`400`) và sai quyền (`403`). |
 
 ---

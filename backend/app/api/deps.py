@@ -1,7 +1,7 @@
 """FastAPI dependencies for fail-closed JWT Auth, 2-role RBAC, IDOR Guard, and X-Device-Key."""
 from typing import Callable, Optional
 
-from fastapi import Depends, Header, HTTPException, Query, status
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -53,18 +53,6 @@ def get_current_user(
     if credentials is None or not credentials.credentials:
         raise _unauthorized("Missing authorization token")
     return validate_access_token_fail_closed(credentials.credentials, db)
-
-
-def get_current_user_or_query_token(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
-    token: Optional[str] = Query(default=None),
-    db: Session = Depends(get_db),
-) -> User:
-    """Support Bearer header or ?token= query param (required for browser EventSource SSE)."""
-    raw_token = credentials.credentials if credentials and credentials.credentials else token
-    if not raw_token:
-        raise _unauthorized("Missing authorization token")
-    return validate_access_token_fail_closed(raw_token, db)
 
 
 def require_role(*allowed_roles: str) -> Callable[[User], User]:

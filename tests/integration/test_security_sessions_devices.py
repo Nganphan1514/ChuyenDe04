@@ -133,3 +133,24 @@ def test_sse_manager_publish_sync_is_thread_safe():
         mgr.unsubscribe(q)
 
     asyncio.run(_run())
+
+
+def test_sse_stream_requires_bearer_header_and_rejects_query_token(test_env):
+    client = test_env["client"]
+    admin_tok = login_token(client, "admin", "Admin@123")
+    driver_tok = login_token(client, "driver01", "Driver@123")
+
+    # Query-string ?token= must be strictly rejected (prevents JWT exposure in URLs/logs)
+    query_resp = client.get(f"/api/v1/events/stream?token={admin_tok}")
+    assert query_resp.status_code == 401
+
+    # Driver role with Bearer header must be forbidden (Admin-only stream)
+    driver_resp = client.get("/api/v1/events/stream", headers={"Authorization": f"Bearer {driver_tok}"})
+    assert driver_resp.status_code == 403
+
+    # Admin role with Authorization: Bearer header establishes SSE stream
+    with client.stream("GET", "/api/v1/events/stream", headers={"Authorization": f"Bearer {admin_tok}"}) as resp:
+        assert resp.status_code == 200
+        assert "text/event-stream" in resp.headers.get("content-type", "")
+        first_line = next(resp.iter_lines())
+        assert "event: connected" in first_line
