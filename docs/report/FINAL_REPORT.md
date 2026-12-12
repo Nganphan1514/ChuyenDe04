@@ -82,7 +82,7 @@ flowchart LR
     end
 
     OUT -- "HTTPS/REST + Retry + Heartbeat 20s" --> API
-    SSE -- "EventSource /api/v1/events/stream" --> ADM
+    SSE -- "fetch() SSE + Bearer /api/v1/events/stream" --> ADM
     ADM -- "JWT Bearer + Auto Refresh" --> API
     DRV -- "JWT Bearer + Auto Refresh" --> API
 ```
@@ -108,28 +108,47 @@ flowchart LR
    - 10 nhóm router REST chuẩn hóa (`/auth`, `/drivers`, `/vehicles`, `/schedules`, `/sessions`, `/incidents`, `/notifications`, `/alerts`, `/devices`, `/snapshots`).
    - Chống trùng lịch chạy trên cùng tài xế hoặc xe (`HTTP 409 Conflict`), cảnh báo idempotent theo `event_id` (`201 Created` lần đầu, `200 OK` khi gửi lặp), vòng đời cảnh báo (`NEW → ACKNOWLEDGED → RESOLVED / FALSE_ALARM`) ghi nhận vào `audit_logs`.
 3. **Web Responsive Frontend (`frontend/src/`):**
-   - **Admin Portal (8 màn hình):** Dashboard Live SSE Toast, Quản lý Cảnh báo, Quản lý Thiết bị Camera (kèm đăng ký camera mới & copy key 1 lần, gán xe, xóa), Quản lý Tài xế + **Quét QR CCCD trình duyệt** (`html5-qrcode` + fallback dán chuỗi), Phương tiện, Lịch chạy, Sự cố, Thông báo & Lịch sử gửi.
+   - **Admin Portal (8 màn hình):** Dashboard Live SSE Toast (`fetch()` streaming kèm `Authorization: Bearer`), Quản lý Cảnh báo, Quản lý Thiết bị Camera (kèm đăng ký camera mới & copy key 1 lần, gán xe, xóa), Quản lý Tài xế + **Quét QR CCCD trình duyệt** (`html5-qrcode` + fallback dán chuỗi), Phương tiện, Lịch chạy, Sự cố, Thông báo & Lịch sử gửi.
    - **Driver Portal (5 màn hình mobile-first `375px+`):** Trang chủ + Thông báo, Lịch chạy, Lịch sử cảnh báo + xem ảnh xác thực, Gửi & theo dõi Sự cố, Hồ sơ + Đổi mật khẩu.
+
+### 4.4. Minh chứng Giao diện & CI Thực thi
+
+Các ảnh chụp dưới đây được ghi nhận trực tiếp từ hệ thống Full-Stack đang chạy trên **Docker Compose (`PostgreSQL 16` + `FastAPI` + `Nginx/React`)** tại `http://localhost:8080` và tab **GitHub Actions CI**:
+
+1. **Admin Dashboard — Kết nối SSE Realtime (`Authorization: Bearer`) & Bảng Cảnh báo Thực tế (`1440px`):**
+   ![Admin Dashboard SSE Realtime Connected](screenshots/01-admin-dashboard-sse.png)
+
+2. **Admin Quản lý Tài xế — Che số CCCD (`079******345`) & Modal Quét/Dán QR CCCD Việt Nam:**
+   ![Admin Drivers QR CCCD Modal](screenshots/02-admin-qr-cccd.png)
+
+3. **Admin Lập lịch Chạy — Kiểm soát Chống Trùng Ca (`HTTP 409 Conflict`):**
+   ![Admin Schedule Conflict HTTP 409](screenshots/03-admin-schedule-conflict.png)
+
+4. **Driver Portal Mobile-First (`375×812px`) — Bottom Nav 5 Mục, Không Tràn Ngang:**
+   ![Driver Portal Mobile 375px](screenshots/04-driver-mobile-375px.png)
+
+5. **GitHub Actions CI — Xanh 100% cả 2 job `backend-and-edge` & `frontend`:**
+   ![GitHub Actions CI Green](screenshots/05-github-actions-ci-green.png)
 
 ---
 
 ## CHƯƠNG 5. KIỂM THỬ, ĐÁNH GIÁ ĐỊNH LƯỢNG AI & PHẢN BIỆN KẾT QUẢ AI (CLO3)
 
 ### 5.1. Đánh giá Định lượng Edge AI (`docs/testing/AI_EVALUATION.md`)
-Chạy trực tiếp `python scripts/benchmark_edge_cv.py` trên 7 kịch bản chuẩn hóa (785 frames @ 30 FPS):
+Chạy trực tiếp `python scripts/benchmark_edge_cv.py` trên 7 kịch bản chuẩn hóa (`S1 → S7`, 785 frames @ 30 FPS):
 - **Accuracy:** `100.0%` (7/7 kịch bản) | **Precision:** `100.0%` | **Recall:** `100.0%` | **F1-Score:** `100.0%` | **FPR (chớp mắt tự nhiên):** `0.0%`.
-- **Độ trễ tầng Analyzer:** `0.0015 ms/frame` (~659,387 FPS lý thuyết), bảo đảm không bao giờ gây nghẽn pipeline camera 30 FPS.
+- **Độ trễ tầng Analyzer:** `0.0024 ms/frame` (~416,534 FPS lý thuyết), bảo đảm không bao giờ gây nghẽn pipeline camera 30 FPS.
 
 ### 5.2. Kết quả Kiểm thử Tự động (Backend + Edge + Frontend)
-- **Edge CV & Outbox Unit Tests (`tests/unit/` + `tests/test_metrics.py`):** **22/22 PASS** (chạy trực tiếp bằng `unittest` trong 0.02s).
-- **Backend Integration, Security, Sessions & SSE Tests (`tests/integration/` + `tests/test_alerts_api.py`):** Bao phủ JWT revocation, RBAC, IDOR, CCCD parser, anti-overlap 409, idempotency 201/200, rate-limit 429, `change-password`, devices CRUD, notifications history, `driving_sessions` và SSE thread-safety.
-- **Frontend Unit Tests (`Vitest` + `@testing-library/react`) & Build:** Kiểm thử RBAC `ProtectedRoute`, `fleetTime` (múi giờ Việt Nam), `StatusBadge`, và build sản phẩm bằng Vite (`npm run build`).
+- **Full Pytest Suite trên Docker (`python:3.11-slim` + PostgreSQL 16):** **36/36 PASS, 4 subtests PASS** (gồm 22 unit test Edge CV/Outbox, 1 health smoke test, và 13 integration/security test bao phủ JWT fail-closed revocation, RBAC, IDOR, CCCD parser, anti-overlap `409`, idempotency `201/200`, rate-limit `429`, `change-password`, devices CRUD, notifications history, `driving_sessions`, SSE thread-safety và chặn `?token=` trên SSE).
+- **End-to-End PostgreSQL 16 Verification:** Đã chạy thật `alembic upgrade head`, `seed`, và `scripts/demo_alert_flow.py` → `HTTP 201 created, HTTP 200 on retry, one alert ID` (xem Mục 4 trong [TEST_REPORT.md](../testing/TEST_REPORT.md)).
+- **Frontend Unit Tests (`Vitest` + `@testing-library/react`) & Build:** **9/9 PASS** (4 test files: `ProtectedRoute`, `fleetTime`, `StatusBadge`, `useAlertStream`) và build sản phẩm sạch 1.687 modules bằng Vite (`npm run build`).
 - **Tự động hóa CI/CD & Đóng gói:** Có `backend/Dockerfile`, `frontend/Dockerfile` (Nginx tắt buffering cho SSE), `docker-compose.yml` full-stack 3 service (`db`, `backend`, `frontend`), và `.github/workflows/ci.yml`.
 
 ### 5.3. Phản biện và Sửa lỗi Thực tế từ Đầu ra AI (Human-in-the-Loop)
 1. **Phát hiện lỗi concurrency SSE:** Mã AI sinh ban đầu gọi `asyncio.Queue.put_nowait()` trực tiếp từ sync route `patch_alert_status` (worker thread). Nhóm đã sửa sang lưu `(queue, loop)` và dùng `loop.call_soon_threadsafe(...)`.
 2. **Phát hiện lỗi Cross-Thread `pyttsx3` Windows:** Mã ban đầu khởi tạo `pyttsx3.init()` ở Main Thread nhưng phát ở Worker Thread gây im lặng trên Windows COM SAPI5. Nhóm chuyển sang cache MP3 `gTTS` + khởi tạo `pyttsx3` cục bộ trong worker thread.
-3. **Phát hiện & xử lý 7 lỗi Code Review (`CR-01..CR-07`):** Upload ảnh không giới hạn dung lượng, truy vấn N+1 ở Alerts & Incidents, thiếu SQLite WAL mode, thiếu fail-fast `JWT_SECRET_KEY` ở production, và kích hoạt bảng `driving_sessions` bị bỏ quên trong schema.
+3. **Phát hiện & xử lý 8 lỗi Code Review (`CR-01..CR-08`):** Upload ảnh không giới hạn dung lượng, truy vấn N+1 ở Alerts & Incidents, thiếu SQLite WAL mode, thiếu fail-fast `JWT_SECRET_KEY` ở production, kích hoạt bảng `driving_sessions`, và **loại bỏ truyền JWT qua URL query `?token=` ở SSE (`CR-08`, commit `50d01c9`)** bằng `fetch()` streaming kèm `Authorization: Bearer`.
 
 ---
 
