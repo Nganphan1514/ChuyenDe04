@@ -1,6 +1,6 @@
 """Quantitative Benchmark & Latency Evaluation for SleepAlert Edge CV Pipeline.
 
-Evaluates EyeCalibration + DrowsinessAnalyzer across 6 standardized 30-FPS driving scenarios
+Evaluates EyeCalibration + DrowsinessAnalyzer across 7 standardized 30-FPS driving scenarios
 (synthetic biometric telemetry sequences) and measures Accuracy, Precision, Recall, F1, FPR,
 and per-frame processing latency / throughput (FPS).
 
@@ -59,7 +59,7 @@ def _build_scenarios(ear_base: float = 0.30) -> List[ScenarioSpec]:
         )
     )
 
-    # 2b. Heavy slow blinks (3 slow blinks of 0.27s = 8 frames in 4.3s -> PERCLOS 18.75% >= 15% -> FATIGUED)
+    # 3. Heavy slow blinks (3 slow blinks of 0.27s = 8 frames in 4.3s -> PERCLOS 18.75% >= 15% -> FATIGUED)
     heavy_blink_frames = []
     for i in range(150):
         is_blink = (20 <= i < 28) or (70 <= i < 78) or (120 <= i < 128)
@@ -75,47 +75,47 @@ def _build_scenarios(ear_base: float = 0.30) -> List[ScenarioSpec]:
         )
     )
 
-    # 3. Microsleep (eyes closed continuously for 2.0s = 60 frames)
+    # 4. Microsleep (eyes closed continuously for 2.0s = 60 frames)
     drowsy_frames = [{"face": 1, "ear": ear_base, "mar": 0.25, "pitch": 0.0, "yaw": 0.0, "v": 110.0}] * 30
     drowsy_frames += [{"face": 1, "ear": 0.12, "mar": 0.25, "pitch": -5.0, "yaw": 0.0, "v": 110.0}] * 60
     scenarios.append(
         ScenarioSpec(
-            name="S3_Microsleep_2s",
+            name="S4_Microsleep_2s",
             expected_alert=True,
             expected_state="DROWSY",
             frames=drowsy_frames,
         )
     )
 
-    # 4. Head-down distraction (pitch = -28 deg for 2.5s = 75 frames)
+    # 5. Head-down distraction (pitch = -28 deg for 2.5s = 75 frames)
     distract_frames = [{"face": 1, "ear": ear_base, "mar": 0.25, "pitch": 0.0, "yaw": 0.0, "v": 110.0}] * 20
     distract_frames += [{"face": 1, "ear": ear_base, "mar": 0.25, "pitch": -28.0, "yaw": 0.0, "v": 110.0}] * 75
     scenarios.append(
         ScenarioSpec(
-            name="S4_HeadDown_Distraction",
+            name="S5_HeadDown_Distraction",
             expected_alert=True,
             expected_state="DISTRACTED",
             frames=distract_frames,
         )
     )
 
-    # 5. Yawning fatigue (MAR = 0.72 for 25 consecutive frames)
+    # 6. Yawning fatigue (MAR = 0.72 for 25 consecutive frames)
     yawn_frames = [{"face": 1, "ear": ear_base, "mar": 0.25, "pitch": 0.0, "yaw": 0.0, "v": 110.0}] * 20
     yawn_frames += [{"face": 1, "ear": ear_base, "mar": 0.72, "pitch": 0.0, "yaw": 0.0, "v": 110.0}] * 25
     scenarios.append(
         ScenarioSpec(
-            name="S5_Yawning_Fatigue",
+            name="S6_Yawning_Fatigue",
             expected_alert=True,
             expected_state="FATIGUED",
             frames=yawn_frames,
         )
     )
 
-    # 6. Camera occluded / face lost > 3.0s (105 frames) + low light (V_mean = 18)
+    # 7. Camera occluded / face lost > 3.0s (105 frames) + low light (V_mean = 18)
     lost_frames = [{"face": 0, "ear": 0.0, "mar": 0.0, "pitch": 0.0, "yaw": 0.0, "v": 18.0}] * 105
     scenarios.append(
         ScenarioSpec(
-            name="S6_FaceLost_LowLight_FailSafe",
+            name="S7_FaceLost_LowLight_FailSafe",
             expected_alert=True,
             expected_state="FACE_LOST",
             frames=lost_frames,

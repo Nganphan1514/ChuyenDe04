@@ -25,8 +25,8 @@ Lệnh chạy kiểm chứng thực tế trên máy chấm (`python scripts/benc
 | :--- | :---: | :---: | :---: |
 | Ngưỡng $EAR_{thresh}$ sau hiệu chuẩn 3s ($EAR_{base} = 0.30$) | `0.2250` | $0.75 \times 0.30 = 0.2250$ | **PASS** |
 | Tổng số khung hình đánh giá | **785 frames** (7 kịch bản) | $\ge 500$ frames | **PASS** |
-| Độ trễ trung bình tầng Analyzer (`DrowsinessAnalyzer.update`) | **0.0015 ms/frame** | $\le 1.0$ ms/frame | **PASS** |
-| Thông lượng suy luận tối đa tầng Analyzer | **~659,387 FPS** | $\ge 30$ FPS | **PASS** |
+| Độ trễ trung bình tầng Analyzer (`DrowsinessAnalyzer.update`) | **0.0024 ms/frame** | $\le 1.0$ ms/frame | **PASS** |
+| Thông lượng suy luận tối đa tầng Analyzer | **~416,534 FPS** | $\ge 30$ FPS | **PASS** |
 | **Accuracy** (Độ chính xác phân loại kịch bản) | **100.0%** (7/7) | $\ge 90\%$ | **PASS** |
 | **Precision** (Độ chính xác cảnh báo) | **100.0%** | $\ge 90\%$ | **PASS** |
 | **Recall / Sensitivity** (Độ nhạy phát hiện nguy hiểm) | **100.0%** | **100%** (an toàn tính mạng) | **PASS** |
@@ -44,6 +44,26 @@ Lệnh chạy kiểm chứng thực tế trên máy chấm (`python scripts/benc
 | `S5_HeadDown_Distraction` | Cúi đầu $Pitch=-28^\circ$ liên tục 2.5s (75 frames) | `DISTRACTED` | `DISTRACTED` | **PASS** |
 | `S6_Yawning_Fatigue` | Ngáp $MAR=0.72$ liên tục 25 frames ($\ge 20$ frames) | `FATIGUED` | `FATIGUED` | **PASS** |
 | `S7_FaceLost_LowLight_FailSafe` | Mất mặt 3.5s (105 frames) + thiếu sáng $V_{mean}=18 < 30$ | `FACE_LOST` | `FACE_LOST` | **PASS** |
+
+### Log Thực thi Thực tế (`python scripts/benchmark_edge_cv.py`)
+
+```text
+=== SleepAlert Edge CV Quantitative Benchmark ===
+Calibrated EAR threshold : 0.2250
+Total frames evaluated   : 785
+Avg analyzer latency     : 0.0024 ms/frame
+Analyzer throughput      : 416,534 FPS
+Accuracy=100.0% | Precision=100.0% | Recall=100.0% | F1=100.0% | FPR=0.0%
+
+Scenario Results:
+  - S1_Normal_Awake                    expected=AWAKE      got=AWAKE      [PASS]
+  - S2_Natural_Blinks_NoFalseAlarm     expected=AWAKE      got=AWAKE      [PASS]
+  - S3_Heavy_Blinks_PERCLOS_Warn       expected=FATIGUED   got=FATIGUED   [PASS]
+  - S4_Microsleep_2s                   expected=DROWSY     got=DROWSY     [PASS]
+  - S5_HeadDown_Distraction            expected=DISTRACTED got=DISTRACTED [PASS]
+  - S6_Yawning_Fatigue                 expected=FATIGUED   got=FATIGUED   [PASS]
+  - S7_FaceLost_LowLight_FailSafe      expected=FACE_LOST  got=FACE_LOST  [PASS]
+```
 
 ---
 
