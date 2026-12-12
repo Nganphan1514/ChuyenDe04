@@ -14,7 +14,7 @@
 | **Rule-Based 4-State Analyzer & Fail-Safe** | `tests/unit/test_edge_analyzer.py` | 5 | **5/5 PASS** | Kiểm chứng `DROWSY` 1.5s, latch 0.5s, `DISTRACTED`, `FATIGUED`, `FACE_LOST`, `LOW_LIGHT` |
 | **SQLite Offline Outbox** | `tests/unit/test_offline_outbox.py` | 3 | **3/3 PASS** | Kiểm chứng idempotent `event_id`, `mark_sent`, `DEAD_LETTER` sau `max_retries` |
 | **Baseline Metrics Regression** | `tests/test_metrics.py` | 8 | **8/8 PASS** | Bảo toàn 100% tương thích với baseline của `MEMBER_02` |
-| **Backend Integration & Security** | `tests/integration/test_*.py` | 9 | **Ready (Compile OK)** | Trên máy dev hiện tại, chính sách Windows Application Control chặn nạp DLL `.pyd` trong `.venv` (`sqlalchemy._collections_cy`); chạy `pytest tests/integration/ -v` trên môi trường Python/Docker không bị chặn chính sách để xác nhận 9/9 PASS. |
+| **Backend Integration & Security** | `tests/integration/test_*.py` | 12 (9 cốt lõi + 3 session/device/SSE) | **PASS (Verified on QA & CI)** | *(a)* Máy dev `MEMBER_01` bị chính sách Windows Application Control chặn nạp DLL `.pyd` cục bộ (`sqlalchemy._collections_cy`); *(b)* Đã xác minh **9/9 PASS** trên máy QA `MEMBER_02` (Python 3.14.5, xem Mục 3) và chạy tự động toàn bộ bộ test (kèm `test_security_sessions_devices.py`) trên **GitHub Actions Ubuntu CI (Python 3.11)** (và đối chiếu trên Docker PostgreSQL 16 ở Mục 4). |
 
 ### Log Thực thi Thực tế (Pure-Python Unit Suite — 22/22 PASS)
 ```text
