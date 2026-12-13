@@ -6,6 +6,56 @@
 
 ---
 
+## Tổng duyệt Edge trước bảo vệ (13/12/2026)
+
+**Nguồn chạy** `origin/main` tại `2404036`, Windows x64, Python 3.14.5 cho benchmark và unit test.
+
+```powershell
+python scripts/benchmark_edge_cv.py
+python -m unittest discover -s tests/unit -v
+```
+
+- **ĐÃ CHẠY** — 7/7 kịch bản tín hiệu tổng hợp khớp trạng thái kỳ vọng trong 785 mẫu; ngưỡng EAR hiệu chuẩn là 0,2250. Vòng lặp benchmark đo trung bình **0,0055 ms/mẫu** khi thực thi analyzer trên các đặc trưng đã tạo sẵn. Phép đo bỏ qua camera, MediaPipe, loa, ghi ảnh và mạng.
+- Accuracy, Precision, Recall và F1 đều 100% cho bài toán nhị phân có/không có cảnh báo trên 7 kịch bản. FPR 0% trên 2 kịch bản âm tính. Kiểm tra khớp đúng loại trạng thái được báo riêng bằng 7/7. **14/14 unit test Edge qua**.
+- **CHƯA XÁC MINH** — Chưa có clip thật gán nhãn được cung cấp để tính báo sai hoặc bỏ sót. Không lấy số liệu tổng hợp làm độ chính xác trên camera.
+
+### Kiểm tra mất kết nối
+
+Dùng FastAPI và hai database SQLite thử nghiệm riêng cho backend và Edge. Cảnh báo DROWSY được tạo từ dữ liệu mô phỏng. Điểm nhận HTTP cục bộ tạm từ chối kết nối, sau đó mở lại để chuyển tiếp tới cùng backend thử. Luồng gửi dùng `EdgeApiClient` và `OfflineOutbox` thật.
+
+| Mốc | Quan sát với event_id `bf8a1a9e-0d2f-423b-8cc0-a9eee21035bd` |
+| --- | --- |
+| Mất kết nối | Gửi thất bại, Outbox vẫn PENDING, backend có 0 bản ghi mang ID này. |
+| Mở lại SQLite | Cùng ID vẫn nằm trong Outbox và `retry_count=1`. |
+| Khôi phục đường gửi | Backend trả 201, bản ghi Outbox chuyển SENT. |
+| Gửi lại cùng ID | Backend trả 200 và truy vấn danh sách cho đúng 1 bản ghi. |
+
+### Diễn tập webcam tại bàn
+
+**CHƯA XÁC MINH trên máy chạy kiểm thử.** OpenCV 4.11.0 và NumPy 1.26.4 nạp được với Python 3.10.11. Kiểm tra `VideoCapture` với DirectShow và Media Foundation ở index 0 và 1 đều không mở được camera trong phiên này. Vì vậy chưa ghi được trạng thái HUD, kết quả webcam hoặc tiếng còi thật.
+
+Sau khi chuẩn bị phụ thuộc Edge trên máy demo như [hướng dẫn cài đặt](../guides/INSTALLATION_GUIDE.md), chạy từ thư mục repo:
+
+```powershell
+python -m edge_core.main
+```
+
+Với Windows và virtualenv đã cấu hình đúng, cũng có thể chạy `run_edge.bat`. Dùng backend thử và khóa thiết bị demo phù hợp nếu muốn kiểm tra đồng bộ lên dashboard.
+
+| Thao tác | Dấu hiệu cần quan sát | Kết quả webcam |
+| --- | --- | --- |
+| Mở HUD và nhìn thẳng khoảng 3 giây | Hình chuyển động, FPS hiển thị, `CALIBRATING` chuyển sang trạng thái có EAR/Thr. | CHƯA XÁC MINH |
+| Chớp mắt bình thường | Quan sát trạng thái và ghi lại nếu có báo nhầm. | CHƯA XÁC MINH |
+| Nhắm mắt khoảng 2 giây, rồi mở lại | Quan sát `DROWSY`, viền đỏ, thời điểm còi và thời điểm trở về trạng thái bình thường. | CHƯA XÁC MINH |
+| Cúi đầu khoảng 3 giây | Kiểm tra HUD hiện `DISTRACTED` nếu góc và thời gian đạt ngưỡng. | CHƯA XÁC MINH |
+| Giảm sáng khi vẫn thấy mặt | Kiểm tra banner `LOW LIGHT`. Nếu mất mặt, banner `FAIL-SAFE` có ưu tiên cao hơn. | CHƯA XÁC MINH |
+
+Phím `1` tạm dừng, `2` chạy lại và hiệu chuẩn lại, `q` thoát.
+
+Nếu webcam chưa sẵn sàng, mở Dashboard và chạy `python -m scripts.demo_alert_flow --base-url http://127.0.0.1:8000` với backend demo đã seed. Đổi cổng trong URL nếu đang dùng backend khác. Script đã được chạy với FastAPI và SQLite thử nghiệm tại cổng 52370. Kết quả là HTTP 201 rồi 200 với cùng bản ghi. Khi bảo vệ, giới thiệu rõ đây là cảnh báo tổng hợp dùng để minh họa luồng truyền.
+
+---
+
 ## 1. Kiến trúc AI & Lý do Lựa chọn Giải pháp
 
 SleepAlert áp dụng kiến trúc **Hybrid Edge Computer Vision** gồm 2 tầng:
