@@ -16,8 +16,8 @@
 | 70/30 dựa trên gì? | Tỷ trọng đi theo phân công giữa Phan Thị Thanh Ngân (`23IT179` – 70%) và Võ Xuân Ngọc (`23IT180` – 30%). Báo cáo liệt kê đầy đủ đầu ra và commit hash của từng người để đối chiếu. |
 | Khi nhiều Admin mở Dashboard SSE cùng lúc và thao tác cập nhật trạng thái thì có lỗi concurrency không? | Ban đầu AI sinh `queue.put_nowait()` trực tiếp từ sync route (worker threadpool) — không an toàn luồng. Nhóm đã sửa `SSEManager` lưu `(queue, loop)` và dùng `loop.call_soon_threadsafe(...)`, có test đa luồng xác minh. |
 | Nếu kẻ tấn công brute-force mật khẩu hoặc đánh cắp JWT cũ thì hệ thống xử lý ra sao? | `/api/v1/auth/login` có Sliding-Window Rate Limiter trả `HTTP 429` sau 10 lần sai/60s. Khi logout, khóa tài khoản hoặc đổi mật khẩu (`/auth/change-password`), `token_version` tăng lên và toàn bộ token cũ bị từ chối ngay lập tức theo cơ chế fail-closed. Ngoài ra cả SSE `/events/stream` và `/snapshots/{filename}` đều bắt buộc header `Authorization: Bearer` (không nhận `?token=` trên URL). |
-| Nhóm đo độ chính xác và độ trễ của Edge AI như thế nào? | Nhóm xây dựng script `scripts/benchmark_edge_cv.py` đánh giá 7 kịch bản chuẩn hóa 30 FPS (785 frames, `S1 → S7`): Accuracy/Precision/Recall/F1 = 100%, FPR = 0% trên chớp mắt tự nhiên, độ trễ tầng Analyzer 0.0024 ms/frame (`docs/testing/AI_EVALUATION.md`). Đồng thời công bố trung thực cần bổ sung video thực tế & camera IR 850nm cho xe đêm. |
-| Vì sao lịch sử Git dồn nhiều commit vào tuần cuối (07/12 – 12/12) thay vì rải đều từng tuần trong tháng 10–11? | **Thừa nhận thẳng thắn (không rewrite/backdate Git):** Giai đoạn tháng 10–11 nhóm tập trung kiểm toán mã nguồn đồ án cũ `DACN1` cục bộ và thống nhất cắt phạm vi MVP (bỏ 29 bảng/6 role/Expo/Face 128D) trước khi tái xây dựng sạch từ đầu vào tuần cuối. Nhóm đã tách minh bạch cột *Ngày theo kế hoạch* vs *Ngày commit thực tế* trong `docs/team/PROGRESS_TRACKING.md`, đồng thời sẵn sàng giải thích trực tiếp từng dòng code cốt lõi và chạy live demo trước hội đồng. |
+| Nhóm đo độ chính xác và độ trễ của Edge AI như thế nào? | Benchmark chạy 7 kịch bản tín hiệu tổng hợp, 785 mẫu, và 7/7 trạng thái khớp kỳ vọng. Thời gian 0,0093 ms/mẫu là thời gian trung bình của vòng lặp benchmark trong lượt tổng duyệt. Cần phép đo riêng để kết luận về video, camera và loa. |
+| Vì sao lịch sử Git tập trung vào tuần cuối? | Các mốc PR và PushEvent kiểm tra được tập trung vào tháng 12. Ngày commit trong Git khác với thời gian GitHub nhận push. Với tuần thiếu bản ghi, nhóm ghi chưa đủ bằng chứng và trình bày phần việc qua diff, test và demo. |
 
 ---
 
@@ -36,3 +36,29 @@ Mỗi thành viên chịu trách nhiệm mở trực tiếp file mã nguồn tr�
   - Hook `useResource.js` hủy request cũ bằng `AbortController` & `useAlertStream.js` đọc SSE bằng `fetch()` streaming + `Authorization: Bearer`.
   - Luồng quét & fallback dán chuỗi QR CCCD Việt Nam trong `frontend/src/components/QrCccdScannerModal.jsx`.
   - Quy trình kiểm thử responsive `375px` (Driver Mobile) / `1440px` (Admin Desktop) & hệ thống test QA trong `docs/testing/TEST_REPORT.md`.
+
+## Lời trình bày khoảng 60 giây của Ngọc
+
+> Em là Võ Xuân Ngọc, phụ trách frontend, QA và hồ sơ bảo vệ. Em làm luồng đăng nhập, cổng Tài xế trên điện thoại và các màn hình Admin quản lý tài xế, quét QR CCCD, xe, lịch chạy và sự cố. Sau đó em tách các phần giao diện dùng chung và kiểm tra lại các luồng chính.
+>
+> Trong QA, em dùng AI để lập ma trận ca từ PRD, rồi đối chiếu source và chạy thử. Bộ test ban đầu bỏ sót đường import âm thanh. Khi chạy smoke test em gặp lỗi, sửa export sang `AsyncAudioEngine` và kiểm tra lại worker.
+>
+> Ở lượt tổng duyệt, dashboard nhận cảnh báo tổng hợp qua SSE. Em mở chi tiết và xử lý đến trạng thái hoàn tất. Ở cổng Tài xế 375 px, em xem lịch, thông báo và gửi sự cố thành công. Các PR, diff và kết quả kiểm thử nằm trong báo cáo. Phần đo bằng camera và loa thật cần kiểm tra trên máy demo.
+
+## Năm câu Ngọc nên tập
+
+| Câu hỏi | Câu trả lời ngắn |
+| --- | --- |
+| Vì sao dùng SSE? | Dashboard cần nhận sự kiện một chiều từ server. Frontend đọc stream với Bearer header. Các thao tác cập nhật vẫn dùng REST. |
+| Hệ thống phân quyền thế nào? | ProtectedRoute điều hướng theo vai trò. Backend xác minh JWT và quyền sở hữu từng bản ghi, ví dụ ảnh cảnh báo của tài xế. |
+| QR CCCD hoạt động thế nào? | Web quét hoặc nhận chuỗi dán, backend parse để điền form. Danh sách che số CCCD. Có thể demo bằng QR giả hoặc nhập tay. |
+| Ý nghĩa của kết quả 7/7 là gì? | Bảy kịch bản tín hiệu sinh tổng hợp khớp trạng thái kỳ vọng. Muốn kết luận trên video thật cần dữ liệu gán nhãn và phép đo từ camera. |
+| Thầy kiểm tra phần em làm ở đâu? | Mở PR 28, 30, 31 và 32 để xem diff và mốc hoạt động; đối chiếu ca kiểm thử trong báo cáo. Tuần thiếu bằng chứng push được ghi riêng. |
+
+Ví dụ để mở code khi được hỏi. Yêu cầu AI dựng ma trận QA → smoke test phát hiện lỗi import → đổi export sang `AsyncAudioEngine` → xác minh worker xử lý hai loại cảnh báo. [Minh chứng QA](../ai-evidence/09-testing/EVIDENCE_09_TESTING.md) · [Diff PR #32](https://github.com/Nganphan1514/ChuyenDe04/pull/32/files)
+
+## Ba câu Ngân nên tập
+
+- MediaPipe Face Mesh trích landmark. Edge tính EAR, MAR, PERCLOS và góc đầu, rồi dùng bộ luật theo thời gian để phân loại.
+- Khi gián đoạn kết nối, Outbox giữ sự kiện theo event_id. Lượt thử localhost xác nhận bản ghi qua PENDING → SENT và backend trả 201/200 cho cùng ID.
+- Benchmark đo tầng luật trên tín hiệu tổng hợp. Video thực và thời gian từ camera đến còi cần kiểm tra riêng.

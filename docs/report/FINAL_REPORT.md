@@ -135,15 +135,14 @@ Các ảnh chụp dưới đây được ghi nhận trực tiếp từ hệ th�
 ## CHƯƠNG 5. KIỂM THỬ, ĐÁNH GIÁ ĐỊNH LƯỢNG AI & PHẢN BIỆN KẾT QUẢ AI (CLO3)
 
 ### 5.1. Đánh giá Định lượng Edge AI (`docs/testing/AI_EVALUATION.md`)
-Chạy trực tiếp `python scripts/benchmark_edge_cv.py` trên 7 kịch bản chuẩn hóa (`S1 → S7`, 785 frames @ 30 FPS):
-- **Accuracy:** `100.0%` (7/7 kịch bản) | **Precision:** `100.0%` | **Recall:** `100.0%` | **F1-Score:** `100.0%` | **FPR (chớp mắt tự nhiên):** `0.0%`.
-- **Độ trễ tầng Analyzer:** `0.0024 ms/frame` (~416,534 FPS lý thuyết), bảo đảm không bao giờ gây nghẽn pipeline camera 30 FPS.
+Trên `2404036`, chạy lại [benchmark](../testing/AI_EVALUATION.md) được **7/7 kịch bản đúng trạng thái** với 785 mẫu tín hiệu sinh tổng hợp. Accuracy/Precision/Recall/F1 nhị phân của bảy kịch bản đều 100%, FPR 0% trên hai tình huống âm tính. Vòng lặp benchmark đo trung bình **0,0093 ms/mẫu** trong lượt này. Chỉ số này áp dụng cho phân tích tín hiệu trong benchmark. Độ trễ camera → MediaPipe → cảnh báo và độ chính xác trên video gán nhãn **CHƯA XÁC MINH**.
 
-### 5.2. Kết quả Kiểm thử Tự động (Backend + Edge + Frontend)
-- **Full Pytest Suite trên Docker (`python:3.11-slim` + PostgreSQL 16):** **36/36 PASS, 4 subtests PASS** (gồm 22 unit test Edge CV/Outbox, 1 health smoke test, và 13 integration/security test bao phủ JWT fail-closed revocation, RBAC, IDOR, CCCD parser, anti-overlap `409`, idempotency `201/200`, rate-limit `429`, `change-password`, devices CRUD, notifications history, `driving_sessions`, SSE thread-safety và chặn `?token=` trên SSE).
-- **End-to-End PostgreSQL 16 Verification:** Đã chạy thật `alembic upgrade head`, `seed`, và `scripts/demo_alert_flow.py` → `HTTP 201 created, HTTP 200 on retry, one alert ID` (xem Mục 4 trong [TEST_REPORT.md](../testing/TEST_REPORT.md)).
-- **Frontend Unit Tests (`Vitest` + `@testing-library/react`) & Build:** **9/9 PASS** (4 test files: `ProtectedRoute`, `fleetTime`, `StatusBadge`, `useAlertStream`) và build sản phẩm sạch 1.687 modules bằng Vite (`npm run build`).
-- **Tự động hóa CI/CD & Đóng gói:** Có `backend/Dockerfile`, `frontend/Dockerfile` (Nginx tắt buffering cho SSE), `docker-compose.yml` full-stack 3 service (`db`, `backend`, `frontend`), và `.github/workflows/ci.yml`.
+### 5.2. Kết quả Kiểm thử Tự động và Phạm vi Cơ sở dữ liệu
+
+- **Lượt chạy lại Windows** trên `2404036` có **36 test và 4 subtest Python qua**, với 2 cảnh báo deprecation. Bộ integration đổi dependency DB sang **SQLite in-memory** qua [fixture](../../tests/integration/conftest.py). Vite build bản production thành công, 1.687 module.
+- **Bằng chứng PostgreSQL 16** trong [TEST_REPORT.md, mục 4](../testing/TEST_REPORT.md) ghi migration Alembic, seed và script ingest trên backend chạy với PostgreSQL. Script nhận HTTP 201 rồi 200 cho cùng mã sự kiện. Suite chạy trong container vẫn áp dụng fixture SQLite cho các ca integration.
+- **CI tại mốc `2404036`** xác nhận cả hai job, gồm Vitest và build. [GitHub Actions](https://github.com/Nganphan1514/ChuyenDe04/actions/runs/49007212122)
+- [Kết quả tổng duyệt Web và phương án camera](DEMO_SCRIPT.md#kết-quả-tổng-duyệt-trên-2404036) ghi rõ môi trường và trạng thái từng bước.
 
 ### 5.3. Phản biện và Sửa lỗi Thực tế từ Đầu ra AI (Human-in-the-Loop)
 1. **Phát hiện lỗi concurrency SSE:** Mã AI sinh ban đầu gọi `asyncio.Queue.put_nowait()` trực tiếp từ sync route `patch_alert_status` (worker thread). Nhóm đã sửa sang lưu `(queue, loop)` và dùng `loop.call_soon_threadsafe(...)`.
@@ -160,7 +159,7 @@ Chạy trực tiếp `python scripts/benchmark_edge_cv.py` trên 7 kịch bản 
 | :--- | :---: | :--- | :---: |
 | **CLO2** — Prompt Engineering, GenAI & Minh chứng AI | **30%** | Bộ prompt 9 chương (`chapter-01..09/prompts/`), 2 skills (`.antigravity/skills/`), 10 hồ sơ minh chứng (`docs/ai-evidence/01..10`) có cấu trúc V1 → Phản biện → V2. | Đầy đủ |
 | **CLO3** — Phân tích, Thiết kế, Kiểm chứng & Cải tiến AI | **35%** | `docs/requirements/`, `docs/architecture/` (ADR, UML, ERD, API, Security), `CODE_REVIEW.md`, `REFACTORING_LOG.md`, `AI_EVALUATION.md`, bộ test Backend/Edge/Frontend. | Đầy đủ |
-| **CLO4** — Sản phẩm vận hành, Báo cáo, Bảo vệ & Nhóm | **35%** | Hệ thống full-stack chạy được qua Docker/local, `FINAL_REPORT.md`, `DEMO_SCRIPT.md`, `DEFENSE_QA.md`, `USER_GUIDE.md`, 32+ PRs với lịch sử commit của cả 2 thành viên. | Đầy đủ *(chờ xác nhận demo trực tiếp khi bảo vệ)* |
+| **CLO4** — Sản phẩm vận hành, Báo cáo, Bảo vệ & Nhóm | **35%** | Hệ thống full-stack chạy được qua Docker/local, `FINAL_REPORT.md`, `DEMO_SCRIPT.md`, `DEFENSE_QA.md`, `USER_GUIDE.md`, 32+ PRs với lịch sử commit của cả 2 thành viên. | Có sản phẩm, hồ sơ và kết quả kiểm thử. Chờ demo phần cứng và bảo vệ trực tiếp. |
 
 ### 6.2. Phân công & Đóng góp Nhóm (70% / 30%)
 
@@ -168,6 +167,20 @@ Chạy trực tiếp `python scripts/benchmark_edge_cv.py` trên 7 kịch bản 
 | :--- | :---: | :---: | :--- |
 | **Phan Thị Thanh Ngân** (`MEMBER_01` — Tech Lead) | `23IT179` / `23JIT` | **70%** | Kiểm toán `DACN1`, cập nhật Ch.1–4, Kiến trúc/DB/API/Security Ch.5, toàn bộ Backend FastAPI (`auth`, `drivers` + QR CCCD, `fleet`, `alerts` + SSE, `sessions`), toàn bộ Edge Vision AI (`mediapipe_tracker`, `analyzer`, `voice_engine`, `offline_outbox`), Admin Dashboard SSE, Code Review `CR-01..CR-07`, Unit/Integration Tests, Benchmark AI, Docker & CI (`63ad9f6`, `70343e7`, `a73e90f`, `5ab811b`, `13776a5`, `6dc7523`, `b18ec93`, `e5fb8a1`, `c29f143`, `506732f`, `e2eabee`, `8cc7711`). |
 | **Võ Xuân Ngọc** (`MEMBER_02`) | `23IT180` / `23JIT` | **30%** | Khởi tạo tài liệu nền Ch.1–4, Sơ đồ UML Ch.5 (`82a9fee`), khởi tạo Frontend React/Vite/Tailwind (`d0e84e2`), Frontend Auth & Protected Routes (`b068e09`), Driver Portal Mobile-first (`49fc222`), Admin QR CCCD & Ops Pages (`dd26fd4`, `bf9e927`), Refactor Shared React Components (`0211302`), Test Plan/Cases/Responsive QA 375px–1440px (`d7eadb0`), User Guide, Demo Script & Evidence (`52ae1c1`). |
+
+
+### 6.3. Minh chứng cá nhân của Ngọc
+
+Các mốc mở và merge dưới đây do GitHub ghi, quy đổi theo UTC+7.
+
+| PR | Mở → merge | Đầu ra của Ngọc | Diff và kiểm chứng |
+| --- | --- | --- | --- |
+| #28 | 11/12/2026 21:28 → 21:32 | Xác thực frontend, Protected Routes và cổng Tài xế mobile-first | [Files changed](https://github.com/Nganphan1514/ChuyenDe04/pull/28/files) · [ProtectedRoute test](../../frontend/src/components/__tests__/ProtectedRoute.test.jsx) |
+| #30 | 11/12/2026 22:16 → 23:45 | Admin QR CCCD, tạo/khóa tài xế, xe, lịch chạy và sự cố | [Files changed](https://github.com/Nganphan1514/ChuyenDe04/pull/30/files) · [QA-08/09/12](../testing/TEST_REPORT.md) |
+| #31 | 12/12/2026 12:13 → 12:28 | Refactor component/hook dùng chung, điều chỉnh bộ lọc và cách tải ảnh cảnh báo | [Files changed](https://github.com/Nganphan1514/ChuyenDe04/pull/31/files) · [Nhật ký refactor](../quality/REFACTORING_LOG.md) |
+| #32 | 12/12/2026 12:25 → 12:26 | QA cho 14 MVP, tài liệu sử dụng, báo cáo, kịch bản demo và sửa lỗi import Edge phát sinh khi tổng duyệt | [Files changed](https://github.com/Nganphan1514/ChuyenDe04/pull/32/files) · [Minh chứng QA](../ai-evidence/09-testing/EVIDENCE_09_TESTING.md) |
+
+Bốn PR xác nhận hoạt động GitHub trong tuần **07–13/12/2026**. Với các tuần còn lại, **CHƯA ĐỦ BẰNG CHỨNG** xác minh push đều hằng tuần từ những PR và sự kiện hiện truy xuất được. % đóng góp lấy theo bảng phân công. Ngày author/committer trong Git không cho biết ngày GitHub nhận push. [Theo dõi tiến độ](../team/PROGRESS_TRACKING.md) · [GitHub Events](https://api.github.com/repos/Nganphan1514/ChuyenDe04/events)
 
 ---
 
